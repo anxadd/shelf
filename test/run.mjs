@@ -93,6 +93,10 @@ test('ink put down just before the page closes is kept', async p => {
   await p.reload(); await p.waitForSelector('body.ready'); await p.waitForTimeout(300);
   const r = await p.evaluate(async id => { const s = await import(new URL('js/store.js', location.href.split('?')[0]).href), m = await s.marksOf(id), l = Object.values(m.pages).flatMap(q => q.s); return [l.filter(o => o.p).length, l.filter(o => o.t === 'text').map(o => o.x)]; }, id); is(r, [1, ['half typed']], 'the stroke and the open text box after a reload');
 });
+test('a note being written when the app goes away is kept', async p => {
+  const id = await reading(p, 'Noted', WORDS.slice(0, 2)); await p.keyboard.press('k'); const [x, y] = await p.evaluate(async () => { const B3 = await import(new URL('js/book3.js', location.href).href); return B3.proj(B3.shown().filter(Boolean)[0], .6, .3); }); await p.mouse.click(x, y); await p.waitForSelector('#note-t'); await p.keyboard.type('ask about the second law');
+  await p.reload(); await p.waitForSelector('body.ready'); await p.waitForTimeout(300); const r = await p.evaluate(async id => { const s = await import(new URL('js/store.js', location.href.split('?')[0]).href), m = await s.marksOf(id); return Object.values(m.pages).flatMap(q => q.n.map(o => o.text)); }, id); is(r, ['ask about the second law'], 'the note after a reload');
+});
 test('a save that fails is tried again, and the book keeps its ink', async p => {
   const id = await reading(p, 'Full', WORDS.slice(0, 2)); await p.keyboard.press('p'); await p.evaluate(() => { const put = IDBObjectStore.prototype.put; window.unfill = () => IDBObjectStore.prototype.put = put; IDBObjectStore.prototype.put = function (v, k) { if (this.name === 'marks') throw new DOMException('full', 'QuotaExceededError'); return put.call(this, v, k); }; }); await scribble(p); await p.waitForTimeout(1500);
   const said = await p.evaluate(() => document.querySelector('#toast').innerText); ok(/Could not save/.test(said), 'says it could not save: ' + said); is(await strokes(p, id), 0, 'nothing written while full');
