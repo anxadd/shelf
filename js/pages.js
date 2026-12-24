@@ -17,7 +17,7 @@ export function dropAll() { for (const n of [...pages.keys()]) drop(n); }
 export async function paint(p, W, alive = () => true) {
   const A = B.A; W = Math.round(Math.min(W, Math.sqrt(CAP * A), 4096, 4096 * A)); if (p.want >= W * .97 && p.want <= W * 1.7) return false; p.want = W; const g = B.gen, H = Math.round(W / A), ok = () => g === B.gen && !p.gone && p.want === W && alive();
   try { const pg = await B.pdf.getPage(p.n); if (!ok()) throw STALE; const v = pg.getViewport({ scale: 1 }); if (!B.sizes[p.n]) { B.sizes[p.n] = { w: v.width, h: v.height }; if (Math.abs(v.width - B.pt.w) > .6 || Math.abs(v.height - B.pt.h) > .6) B.onsize?.(p.n); }
-    const c = h('canvas', { width: W, height: H }); await draw(pg, fit(pg, W, H), c, ok); if (!ok()) throw STALE; tint(c); free(p.base); p.base = c; p.W = W; if (!p.words) Promise.all([words(pg, A), links(pg, A)]).then(([w, l]) => { p.words = w; p.links = l; p.onwords?.(); }).catch(() => { p.words = []; p.links = []; }); return true;
+    const c = h('canvas', { width: W, height: H }); await draw(pg, fit(pg, W, H), c, ok); if (!ok()) throw STALE; tint(c); free(p.base); p.base = c; p.W = W; if (!p.words) Promise.all([words(pg, A, B.book?.id), links(pg, A)]).then(([w, l]) => { p.words = w; p.links = l; p.onwords?.(); }).catch(() => { p.words = []; p.links = []; }); return true;
   } catch (e) { if (p.want === W) p.want = p.W; if (e !== STALE && g === B.gen && e?.name !== 'RenderingCancelledException') console.warn('page', p.n, e); return false; }
 }
 // A close-up of part of the page: r is [x, y, w, h] in leaf fractions, S the full leaf width it is drawn at

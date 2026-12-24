@@ -36,12 +36,17 @@ export const saveBook = b => put('books', b.id, b);
 const span = async id => db ? await new Promise((ok, no) => { const o = db.transaction('marks').objectStore('marks'), out = [], r = o.openCursor(IDBKeyRange.bound(id + '/', id + '/\uffff')); r.onsuccess = () => { const c = r.result; if (!c) return ok(out); out.push([c.key, c.value]); c.continue(); }; r.onerror = () => no(r.error); }) : [...mem.marks].filter(([k]) => k.startsWith(id + '/'));
 export async function marksLite(id) { const m = await get('marks', id) || { v: 2, pages: {}, flags: [] }; for (const p of Object.values(m.pages)) p.s ||= []; return m; }
 export async function marksOf(id) { const m = await marksLite(id); m.imgs = m.imgs || {}; if (m.v === 2) for (const [k, v] of await span(id)) { const n = k.slice(id.length + 1); if (n === 'i') m.imgs = v; else (m.pages[n] ||= { t: [], n: [] }).s = v; } for (const p of Object.values(m.pages)) { p.s ||= []; p.t ||= []; p.n ||= []; } return m; }
-export async function putMarks(id, m, dirty = null) {   // dirty: a Set of page numbers, 'i' for pictures; null writes everything
+export async function putMarks(id, m, dirty = null) { if (m.ocr) { await dropScan(id); for (const n in m.ocr) await putScan(id, n, m.ocr[n]); delete m.ocr; }   // dirty: a Set of page numbers, 'i' for pictures; null writes everything
   const whole = !dirty || m.v !== 2; if (whole) for (const [k] of await span(id)) await del('marks', k); m.v = 2; const main = { v: 2, flags: m.flags || [], pages: {} };
   for (const [n, p] of Object.entries(m.pages)) if (p.t?.length || p.n?.length) main.pages[n] = { t: p.t, n: p.n }; await put('marks', id, main);
   for (const n of whole ? [...Object.keys(m.pages), 'i'] : dirty) { const v = n === 'i' ? (Object.keys(m.imgs || {}).length ? m.imgs : null) : (m.pages[n]?.s?.length ? m.pages[n].s : null); if (v) await put('marks', id + '/' + n, v); else if (!whole) await del('marks', id + '/' + n); }
 }
-export async function dropMarks(id) { for (const [k] of await span(id)) await del('marks', k); await del('marks', id); }
+export async function dropMarks(id) { for (const [k] of await span(id)) await del('marks', k); await del('marks', id); await dropScan(id); }
+// Words read off scanned pages: one record per page, [word, x0, y0, x1, y1] in the PDF's own units
+export const putScan = (id, n, w) => put('text', `${id}/${n}`, w); export const scanOf = (id, n) => get('text', `${id}/${n}`);
+export const scanned = async id => (db ? await run('text', 'readonly', o => o.getAllKeys(IDBKeyRange.bound(id + '/', id + '/\uffff'))) : [...mem.text.keys()].filter(k => k.startsWith(id + '/'))).map(k => +k.slice(id.length + 1));
+export async function dropScan(id) { for (const n of await scanned(id)) await del('text', `${id}/${n}`); }
+export async function allScan(id) { const o = {}; for (const n of await scanned(id)) o[n] = await scanOf(id, n); return o; }
 export const shelves = () => [...new Set(S.books.map(b => b.shelf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 export function shown() {
   const l = S.books.filter(b => !S.set.shelf || b.shelf === S.set.shelf), c = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });

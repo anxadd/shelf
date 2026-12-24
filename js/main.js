@@ -1,12 +1,13 @@
 import { $, $$, h, toast, plural } from './util.js';
 import { S, openStore, loadState, saveBook, saveSet, saveLog, durable } from './store.js';
 import { setup, start, refresh, choose, step, current, setRoom, setOn, openAnim, resetOpen, wake } from './home.js';
-import { B, prepare, show, shut, turn, go, goBack, initReader, setTool, layout, flag, undoIt, zoomKey, setHits, clearSel, theme, warm, wantsFlow, isFlow, switchView, scrollKey, seek, lampDoes } from './reader.js';
+import { B, prepare, show, shut, turn, go, goBack, initReader, setTool, layout, flag, undoIt, zoomKey, setHits, clearSel, theme, warm, wantsFlow, isFlow, switchView, scrollKey, seek, lampDoes, askScan } from './reader.js';
 import { escape as benchEscape } from './bench.js';
 import { onBooks, onLocked, shelve, unsaved, backup, restore, makeManual, addNotebook, index } from './books.js';
 import * as P from './panels.js';
 import { recall, dueCards } from './recall.js';
 import { sfx } from './audio.js';
+import { job, survey, resumeScan } from './scan.js';
 import { tintOf, paintTint } from './tint.js';
 import { shown } from './store.js';
 
@@ -30,8 +31,10 @@ function room() { document.documentElement.dataset.room = S.set.room; setRoom();
 async function open(at) {
   const b = current(); if (!b || opening || B.book) return; opening = true; P.closePanel();
   document.body.classList.add('going'); try { if (at) b.at = at; const ready = prepare(b); ready.catch(() => {}); await openAnim(false); await ready; $('#r-title').textContent = b.title; document.body.dataset.mode = 'reader'; $('#reader').dataset.paper = S.set.paper; viewIcon(); const up = show(true); setTimeout(() => setOn(false), 320); await up; if (!isFlow()) setTimeout(() => B.book && hint('turn', innerWidth > 640 ? 'Take a page by its corner and carry it over' : 'Drag a page across to turn it'), 900); } catch (e) { console.error(e); toast(e.message === 'missing' ? 'The file for this book is gone from this browser' : 'This PDF could not be opened'); setOn(true); await openAnim(true); resetOpen(); }
-  opening = false; document.body.classList.remove('going');
+  opening = false; document.body.classList.remove('going'); if (B.book) offer(B.book);
 }
+// Said once per book, a little after it opens
+function offer(b) { if (b.asked || b.nb || b.starter) return; setTimeout(async () => { if (B.book !== b || job.id) return; const s = await survey(b, B.pdf).catch(() => null); if (B.book !== b || b.asked) return; if (s?.left.length > s?.low.length / 2) { b.asked = 1; saveBook(b); toast('This is a scan. Read it so you can search and select?', 'Read it', () => P.scanPanel(b)); } }, 5000); }
 async function close() {
   if (!B.book || opening) return; opening = true; const b = B.book; b.at = B.at; b.opened = Date.now(); saveBook(b); saveLog(); P.closePanel(); document.body.classList.add('going'); setOn(true); refresh(b.id); const flat = isFlow(); if (!flat) openAnim(false); await shut(); document.body.dataset.mode = 'shelf'; if (!flat) await openAnim(true); resetOpen(); wake(); opening = false; document.body.classList.remove('going'); due();
 }
@@ -78,10 +81,10 @@ async function offline() {
 
 (async () => {
   await Promise.all([openStore().then(loadState), ...['600 40px "Barlow Condensed"', '500 40px "Barlow Condensed"', '600 40px "Libre Caslon Condensed"', '500 40px "Libre Caslon Condensed"', '500 20px Barlow', '600 20px Barlow'].map(f => document.fonts.load(f).catch(() => {}))]);
-  document.documentElement.dataset.room = S.set.room; initReader(P.findPanel, P.notePanel); onBooks((id, single) => { if (id) S.set.toured = 1; refresh(id); due(); if (single && S.set.plain) open(); }); onLocked(P.lockedPanel); setup({ pick: plate, open: () => open(), details: P.detailsPanel }); modes();
+  document.documentElement.dataset.room = S.set.room; initReader(P.findPanel, P.notePanel); askScan(P.scanPanel); onBooks((id, single) => { if (id) S.set.toured = 1; refresh(id); due(); if (single && S.set.plain) open(); }); onLocked(P.lockedPanel); setup({ pick: plate, open: () => open(), details: P.detailsPanel }); modes();
   if (!await start()) toast('3D is switched off in this browser, so this is the normal view'); modes();
   const first = !S.set.started && !S.books.length; if (first) { plate(null); try { await makeManual(); S.set.started = 1; saveSet(); } catch (e) { console.error(e); } } refresh();
   if (first) (async () => { try { await addNotebook('Lecture notes', 'lines', true); await addNotebook('Rough work', 'grid', true); refresh(current()?.id); } catch (e) { console.error(e); } })();
-  due(); setTimeout(index, 3000); if (!S.set.plain && !wantsFlow()) setTimeout(warm, 2200); if (!durable) toast('This browser is not storing anything. Books last until you close it.');
+  $('#scan').onclick = () => { const b = S.books.find(x => x.id === job.id); if (b) P.scanPanel(b); }; setTimeout(resumeScan, 6000); due(); setTimeout(index, 3000); if (!S.set.plain && !wantsFlow()) setTimeout(warm, 2200); if (!durable) toast('This browser is not storing anything. Books last until you close it.');
   if (window.claude) nudge(); else { offline(); inbox().then(got => got || nudge()); }
 })();

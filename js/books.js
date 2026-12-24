@@ -1,6 +1,6 @@
 // Shelving PDFs, blank notebooks, exports and backup.
 import { h, uid, toast, save, plural, day } from './util.js';
-import { S, get, put, del, saveBook, saveSet, saveLog, marksOf, putMarks, dropMarks } from './store.js';
+import { S, get, put, del, saveBook, saveSet, saveLog, allScan, marksOf, putMarks, dropMarks } from './store.js';
 import { openPdf, draw, fit, bookText } from './pdf.js';
 import { judge, CLOTH } from './covers.js';
 let after = () => {}; export const onBooks = f => after = f;
@@ -61,7 +61,7 @@ export async function notesMd(b) {
 }
 const MAGIC = 'CARREL1\n';
 export async function backup() {
-  toast('Packing the shelf…'); const parts = [], list = []; for (const b of S.books) { const f = await get('files', b.id); if (!f) continue; const { thumb, ...meta } = b; list.push({ meta, marks: await marksOf(b.id), size: f.size, tsize: thumb?.size || 0 }); parts.push(f); if (thumb) parts.push(thumb); }
+  toast('Packing the shelf…'); const parts = [], list = []; for (const b of S.books) { const f = await get('files', b.id); if (!f) continue; const { thumb, ...meta } = b; list.push({ meta, marks: { ...await marksOf(b.id), ocr: await allScan(b.id) }, size: f.size, tsize: thumb?.size || 0 }); parts.push(f); if (thumb) parts.push(thumb); }
   const head = new TextEncoder().encode(JSON.stringify({ list, log: S.log, set: S.set })), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length); if (await save(`Carrel ${day()}.carrel`, new Blob([MAGIC, len, head, ...parts])) !== false) { S.set.backed = Date.now(); saveSet(); }
 }
 export async function restore(file) {

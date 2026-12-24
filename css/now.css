@@ -56,3 +56,11 @@ body[data-plain] :is(#hero,#room){display:none}body.going:not([data-plain]) :is(
 
 body[data-plain] #keys{background:#2b2a28;color:#f6f3ec}
 .two .tile.big{white-space:nowrap}
+
+#scan{position:fixed;z-index:24;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));height:44px;padding:0 18px 0 12px;display:flex;align-items:center;gap:10px;background:#1c1a18;color:#f1e9dc;font-weight:500;font-variant-numeric:tabular-nums;box-shadow:0 4px 16px #0006}#scan[hidden]{display:none}
+#scan i{width:20px;height:20px;border-radius:50%;background:conic-gradient(#ff8a48 var(--k,0deg),#ffffff2e 0);-webkit-mask:radial-gradient(#0000 6.5px,#000 7px);mask:radial-gradient(#0000 6.5px,#000 7px)}
+#panel .ask{background:var(--key);border-radius:16px;padding:14px 16px;margin:14px 0;display:grid;gap:12px}#panel .ask p{margin:0}
+#panel .gauge{height:6px;border-radius:3px;background:var(--key);margin:16px 0 20px;overflow:hidden}#panel .gauge i{display:block;height:100%;background:#d9531e;transition:width .3s}
+#panel .chip.still{pointer-events:none;margin-bottom:16px}
+@media(max-width:640px){#scan{right:10px;bottom:auto;top:calc(66px + env(safe-area-inset-top));height:38px}}
+#panel[data-kind=read] #panel-b>div>section{margin-top:20px}#panel[data-kind=read] .chip.still+div{margin-top:0}#panel[data-kind=read] #panel-b>div>p:first-child{margin-top:0}

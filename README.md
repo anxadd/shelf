@@ -17,12 +17,13 @@ Then open http://localhost:8000.
 - `js/shelf.js` the 3D shelf, `js/book3.js` the open book
 - `js/reader.js`, `js/ink.js`, `js/scroll.js` reading and marking
 - `js/bench.js`, `js/work.js`, `js/pdfwork.js` the PDF tools
+- `js/scan.js` reads the words off scanned pages, English and Bangla
 - `js/store.js` saving, in IndexedDB
 - `sw.js` keeps the app on the device for offline use
 
 ## Made with
 
-three.js (MIT), pdf.js (Apache 2.0), pdf-lib (MIT), perfect-freehand (MIT). Fonts: Barlow and Libre Caslon Condensed (SIL OFL), Liberation and Foxit fonts from pdf.js. Sounds: SFX Kit by Wyzowl (CC0), see `sound/LICENSE.txt`.
+three.js (MIT), pdf.js (Apache 2.0), pdf-lib (MIT), perfect-freehand (MIT), Tesseract via tesseract.js (Apache 2.0). Fonts: Barlow and Libre Caslon Condensed (SIL OFL), Liberation and Foxit fonts from pdf.js. Sounds: SFX Kit by Wyzowl (CC0), see `sound/LICENSE.txt`.
 
 ## Changing it
 
