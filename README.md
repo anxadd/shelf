@@ -28,3 +28,5 @@ three.js (MIT), pdf.js (Apache 2.0), pdf-lib (MIT), perfect-freehand (MIT), Tess
 ## Changing it
 
 Run `sh stamp.sh` before pushing. It names the offline copy after the files' contents, so devices notice there is a new version.
+
+`node test/run.mjs` drives the app in a real browser and checks the parts that must never lose work: page edits, scans, backups and offline updates. It needs `playwright`, and `CHROME=/path/to/chrome` if you want your own browser. GitHub runs it on every push.

@@ -62,14 +62,26 @@ export async function notesMd(b) {
 const MAGIC = 'CARREL1\n';
 export async function backup() {
   toast('Packing the shelf…'); const parts = [], list = []; for (const b of S.books) { const f = await get('files', b.id); if (!f) continue; const { thumb, ...meta } = b; list.push({ meta, marks: { ...await marksOf(b.id), ocr: await allScan(b.id) }, size: f.size, tsize: thumb?.size || 0 }); parts.push(f); if (thumb) parts.push(thumb); }
-  const head = new TextEncoder().encode(JSON.stringify({ list, log: S.log, set: S.set })), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length); if (await save(`Carrel ${day()}.carrel`, new Blob([MAGIC, len, head, ...parts])) !== false) { S.set.backed = Date.now(); saveSet(); }
+  const head = new TextEncoder().encode(JSON.stringify({ v: 2, list, log: S.log, set: S.set })), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length); if (await save(`Carrel ${day()}.carrel`, new Blob([MAGIC, len, head, ...parts])) !== false) { S.set.backed = Date.now(); saveSet(); }
 }
+// Reads the whole index and checks that every byte it promises is there, before anything on the shelf is touched
+class Bad extends Error {}
+async function unpack(file) {
+  if (await file.slice(0, 8).text() !== MAGIC) throw new Bad('That is not a Carrel backup'); const hurt = 'This backup is damaged or was cut off. Nothing was changed'; let H; const n = file.size >= 12 ? new DataView(await file.slice(8, 12).arrayBuffer()).getUint32(0) : 0;
+  try { H = JSON.parse(await file.slice(12, 12 + n).text()); } catch { throw new Bad(hurt); } if ((H.v || 1) > 2) throw new Bad('This backup comes from a newer Carrel. Update this one first');
+  const whole = x => Number.isSafeInteger(x) && x >= 0, seen = new Set(); if (!Array.isArray(H.list)) throw new Bad(hurt); let o = 12 + n;
+  for (const x of H.list) { const m = x?.meta; if (!m || typeof m.id !== 'string' || !/^\w+$/.test(m.id) || seen.has(m.id) || typeof m.title !== 'string' || !(m.pages > 0) || !x.marks || typeof x.marks.pages !== 'object' || !whole(x.size) || !x.size || !whole(x.tsize || 0)) throw new Bad(hurt); seen.add(m.id); x.from = o; o += x.size + (x.tsize || 0); }
+  if (o !== file.size) throw new Bad(hurt); for (const x of H.list) if (!(await file.slice(x.from, x.from + Math.min(1024, x.size)).text()).includes('%PDF')) throw new Bad(hurt); return H;
+}
+const wipe = async id => { for (const t of ['books', 'files', 'text']) await del(t, id); await dropMarks(id); };
 export async function restore(file) {
-  try {
-    if (await file.slice(0, 8).text() !== MAGIC) throw 0; const n = new DataView(await file.slice(8, 12).arrayBuffer()).getUint32(0), H = JSON.parse(await file.slice(12, 12 + n).text()); if (H.list.some(x => x.meta.starter)) for (const b of S.books.filter(b => b.starter && !b.opened)) { S.books = S.books.filter(x => x !== b); for (const t of ['books', 'files', 'text']) await del(t, b.id); await dropMarks(b.id); } let o = 12 + n, k = 0;
-    for (const x of H.list) { const f = new Blob([await file.slice(o, o + x.size).arrayBuffer()], { type: 'application/pdf' }); o += x.size; const th = x.tsize ? new Blob([await file.slice(o, o + x.tsize).arrayBuffer()], { type: 'image/jpeg' }) : null; o += x.tsize; if (S.books.some(b => b.id === x.meta.id)) continue; const b = { ...x.meta, thumb: th }; await put('files', b.id, f); await putMarks(b.id, x.marks); await saveBook(b); S.books.push(b); k++; }
-    for (const [d, v] of Object.entries(H.log || {})) if (!S.log[d] || S.log[d].s < v.s) S.log[d] = v; await saveLog(); await saveSet(); after(); toast(k ? plural(k, 'book') + ' restored' : 'Every book in it is already here'); index();
-  } catch { toast('That is not a Carrel backup'); }
+  const put1 = []; try {
+    const H = await unpack(file), add = H.list.filter(x => !S.books.some(b => b.id === x.meta.id)), need = add.reduce((s, x) => s + x.size, 0) * 1.1, e = await navigator.storage?.estimate?.().catch(() => null); if (e?.quota && e.quota - e.usage < need) throw new Bad('This device does not have room for that backup. Nothing was changed'); if (add.length) toast(`Restoring ${plural(add.length, 'book')}…`);
+    // A book's own record goes in last, so one that is only half there is never on the shelf
+    const got = []; for (const x of add) { put1.push(x.meta.id); const z = x.from + x.size, b = { ...x.meta, thumb: x.tsize ? new Blob([await file.slice(z, z + x.tsize).arrayBuffer()], { type: 'image/jpeg' }) : null }; await put('files', b.id, new Blob([await file.slice(x.from, z).arrayBuffer()], { type: 'application/pdf' })); await putMarks(b.id, { ...x.marks, ocr: x.marks.ocr || {} }); await saveBook(b); got.push(b); }
+    const old = H.list.some(x => x.meta.starter) ? S.books.filter(b => b.starter && !b.opened && !H.list.some(x => x.meta.id === b.id)) : []; S.books = [...S.books.filter(b => !old.includes(b)), ...got]; put1.length = 0; for (const b of old) await wipe(b.id);
+    for (const [d, v] of Object.entries(H.log || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v?.s >= 0 && (!S.log[d] || S.log[d].s < v.s)) S.log[d] = v; await saveLog(); after(); toast(got.length ? plural(got.length, 'book') + ' restored' : 'Every book in it is already here'); index();
+  } catch (e) { for (const id of put1) await wipe(id).catch(() => {}); if (!(e instanceof Bad)) console.error(e); toast(e instanceof Bad ? e.message : e?.name === 'QuotaExceededError' ? 'This device ran out of space. Nothing was changed' : 'The restore did not finish. Nothing was changed'); }
 }
 // A week with books on the shelf and no backup is worth one line, and only one a week
 export const unsaved = () => { const own = S.books.filter(b => !b.starter); if (!own.length) return false; const from = S.set.backed || Math.min(...own.map(b => b.added)); return Date.now() - from > 7 * 864e5 && own.some(b => Math.max(b.opened || 0, b.added) > (S.set.backed || 0)); };
