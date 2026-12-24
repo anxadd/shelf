@@ -58,6 +58,12 @@ const scribble = async (p, fx = .2, fy = .55) => { const [x, y] = await p.evalua
   check(p.errors.length === 0, 'sideways: no errors');
   await p.context().close();
 }
+// ---- A narrow Android phone, with undo showing ----
+{
+  const p = await open(b, srv.url, { ...PHONE, width: 360, height: 740 }, 'small'); await ready(p); await addBook(p); await wait(1500); await tap(p, '#p-open'); await inReader(p); await p.keyboard.press('p'); await scribble(p); await wait(500); await shot(p, 'small-ink');
+  const o = await overflow(p); check(!o.length, 'narrow phone: tool bar fits ' + o.join(', ')); await p.goBack(); await onShelf(p);
+  await p.context().close();
+}
 await b.close();
 srv.stop();
 done();
