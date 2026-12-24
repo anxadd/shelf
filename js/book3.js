@@ -139,9 +139,9 @@ addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 function draw() { if (!raf && live) { last = 0; raf = requestAnimationFrame(tick); } }
 export const wake = draw;
 function tick(now) {
-  raf = 0; if (!live) return; const dt = last ? Math.min(.05, (now - last) / 1000) : STEP; last = now; let go = false; const only = nap === 2; nap = 0; waver(now);
+  raf = 0; if (!live) return; const dt = last ? Math.min(.12, (now - last) / 1000) : STEP; last = now; let go = false; const only = nap === 2; nap = 0; waver(now);
   if (openRun) { openRun(dt); go = true; }
-  if (sheets.length && dt !== STEP) sample(dt * 1000); if (sheets.length) { acc = Math.min(acc + dt, .06); while (acc >= STEP) { acc -= STEP; for (const s of sheets) s.step(STEP); for (let i = 1; i < sheets.length; i++) sheets[i].behind(sheets[i - 1]); } land(); for (const s of sheets) s.mesh(); go = true; if (!lite() || (odd ^= 1) || !sheets.length) R.shadowMap.needsUpdate = true; }
+  if (sheets.length && dt !== STEP) sample(dt * 1000); if (sheets.length) { acc = Math.min(acc + dt, .13); while (acc >= STEP) { acc -= STEP; for (const s of sheets) s.step(STEP); for (let i = 1; i < sheets.length; i++) sheets[i].behind(sheets[i - 1]); } land(); for (const s of sheets) s.mesh(); go = true; if (!lite() || (odd ^= 1) || !sheets.length) R.shadowMap.needsUpdate = true; }
   const x = wantX(), was = cx; cx = calm ? x : lerp(cx, x, 1 - Math.exp(-dt / .11)); if (Math.abs(cx - x) > .004) go = true; else cx = x;
   for (const [, q] of tapes) { const u = q.userData; if (u.k !== u.to) { u.k = u.to > u.k ? Math.min(1, u.k + dt / .32) : Math.max(0, u.k - dt / .22); bend(q); go = true; R.shadowMap.needsUpdate = true; } }
   aim(); R.render(scene, cam); if (go || !only) onmove(); if (go) raf = requestAnimationFrame(tick); else { last = 0; if (!only) sample(0, true); rest1(); }
