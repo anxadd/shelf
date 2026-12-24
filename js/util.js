@@ -34,9 +34,9 @@ export function toast(text, act, fn) {
 export async function save(name, blob) {
   if (window.claude?.use) {
     const d = await window.claude.use('downloads');
-    if (!d) { toast('Saving files is not available here'); return; }
-    try { await d.save({ filename: name, data: blob }); } catch { toast('The file was not saved'); }
-    return;
+    if (!d) { toast('Saving files is not available here'); return false; }
+    try { await d.save({ filename: name, data: blob }); } catch { toast('The file was not saved'); return false; }
+    return true;
   }
   const a = h('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }

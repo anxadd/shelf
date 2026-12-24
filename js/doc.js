@@ -26,3 +26,7 @@ addEventListener('visibilitychange', () => { if (document.hidden && B.book) { fl
 let alive = 0; for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll']) addEventListener(e, () => alive = performance.now(), { passive: true, capture: true });
 export const today = () => S.log[day()] ||= { s: 0, p: 0, b: {} };
 setInterval(() => { if (!B.book || document.hidden || performance.now() - alive > 120000) return; const L = today(); L.s += 5; L.b[B.book.id] = (L.b[B.book.id] || 0) + 5; B.book.time = (B.book.time || 0) + 5; if (L.s % 15 === 0) { saveLog(); saveBook(B.book); } }, 5000);
+
+// The screen stays on while a book is open and someone is there, and may sleep ten minutes after they stop
+let lock = null, asking = false; async function awake() { const want = B.book && !document.hidden && performance.now() - alive < 6e5; if (!want) { lock?.release().catch(() => {}); lock = null; return; } if (lock || asking || !navigator.wakeLock) return; asking = true; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } catch { } asking = false; }
+setInterval(awake, 4000);

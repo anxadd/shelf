@@ -14,12 +14,12 @@ export async function addPdf(blob, name, extra = {}) {
   } finally { pdf.destroy(); }
 }
 export async function shelve(files, asShelf) {
-  const l = [...files].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'); if (!l.length) { toast('No PDFs in there'); return; } let ok = 0, dup = 0, bad = [], last; const locked = [];
+  const l = [...files].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'); if (!l.length) { toast('No PDFs in there'); return; } let ok = 0, dup = 0, same, bad = [], last; const locked = [];
   for (const [i, f] of l.entries()) {
-    if (S.books.some(b => b.name === f.name && b.size === f.size)) { dup++; continue; } toast(l.length > 1 ? `Shelving ${i + 1} of ${l.length}` : 'Shelving…');
+    same = S.books.find(b => b.name === f.name && b.size === f.size) || same; if (S.books.some(b => b.name === f.name && b.size === f.size)) { dup++; continue; } toast(l.length > 1 ? `Shelving ${i + 1} of ${l.length}` : 'Shelving…');
     const parts = (f.webkitRelativePath || '').split('/'); try { last = await addPdf(f, f.name, { shelf: asShelf && parts.length > 1 ? parts.at(-2) : S.set.shelf }); ok++; } catch (e) { if (e?.name === 'PasswordException') { locked.push(f); continue; } bad.push(e?.name === 'QuotaExceededError' ? 'This device is out of space' : `${f.name} could not be read`); }
   }
-  if (last) S.set.shelf && asShelf && (S.set.shelf = ''); after(last?.id, l.length === 1 && ok === 1); if (locked.length) { askKey(locked); if (!ok && !bad.length) return; } toast(bad[0] ? bad[0] + (bad.length > 1 ? `, and ${bad.length - 1} more` : '') : ok ? plural(ok, 'book') + ' shelved' : dup ? 'Already on the shelf' : 'Nothing to add'); index();
+  if (last) S.set.shelf && asShelf && (S.set.shelf = ''); after(last?.id, l.length === 1 && ok === 1); if (locked.length) { askKey(locked); if (!ok && !bad.length) return; } toast(bad[0] ? bad[0] + (bad.length > 1 ? `, and ${bad.length - 1} more` : '') : ok ? plural(ok, 'book') + ' shelved' : dup ? 'Already on the shelf' : 'Nothing to add'); index(); return last || same;
 }
 // Reads books for search, one at a time, and only while nothing is open
 let askKey = () => {}; export const onLocked = f => askKey = f;
@@ -62,7 +62,7 @@ export async function notesMd(b) {
 const MAGIC = 'CARREL1\n';
 export async function backup() {
   toast('Packing the shelf…'); const parts = [], list = []; for (const b of S.books) { const f = await get('files', b.id); if (!f) continue; const { thumb, ...meta } = b; list.push({ meta, marks: await marksOf(b.id), size: f.size, tsize: thumb?.size || 0 }); parts.push(f); if (thumb) parts.push(thumb); }
-  const head = new TextEncoder().encode(JSON.stringify({ list, log: S.log, set: S.set })), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length); await save(`Carrel ${day()}.carrel`, new Blob([MAGIC, len, head, ...parts]));
+  const head = new TextEncoder().encode(JSON.stringify({ list, log: S.log, set: S.set })), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length); if (await save(`Carrel ${day()}.carrel`, new Blob([MAGIC, len, head, ...parts])) !== false) { S.set.backed = Date.now(); saveSet(); }
 }
 export async function restore(file) {
   try {
@@ -71,3 +71,5 @@ export async function restore(file) {
     for (const [d, v] of Object.entries(H.log || {})) if (!S.log[d] || S.log[d].s < v.s) S.log[d] = v; await saveLog(); await saveSet(); after(); toast(k ? plural(k, 'book') + ' restored' : 'Every book in it is already here'); index();
   } catch { toast('That is not a Carrel backup'); }
 }
+// A week with books on the shelf and no backup is worth one line, and only one a week
+export const unsaved = () => { const own = S.books.filter(b => !b.starter); if (!own.length) return false; const from = S.set.backed || Math.min(...own.map(b => b.added)); return Date.now() - from > 7 * 864e5 && own.some(b => Math.max(b.opened || 0, b.added) > (S.set.backed || 0)); };

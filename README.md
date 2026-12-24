@@ -23,3 +23,7 @@ Then open http://localhost:8000.
 ## Made with
 
 three.js (MIT), pdf.js (Apache 2.0), pdf-lib (MIT), perfect-freehand (MIT). Fonts: Barlow and Libre Caslon Condensed (SIL OFL), Liberation and Foxit fonts from pdf.js. Sounds: SFX Kit by Wyzowl (CC0), see `sound/LICENSE.txt`.
+
+## Changing it
+
+Run `sh stamp.sh` before pushing. It names the offline copy after the files' contents, so devices notice there is a new version.

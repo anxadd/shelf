@@ -3,7 +3,7 @@ import { S, openStore, loadState, saveBook, saveSet, saveLog, durable } from './
 import { setup, start, refresh, choose, step, current, setRoom, setOn, openAnim, resetOpen, wake } from './home.js';
 import { B, prepare, show, shut, turn, go, goBack, initReader, setTool, layout, flag, undoIt, zoomKey, setHits, clearSel, theme, warm, wantsFlow, isFlow, switchView, scrollKey, seek, lampDoes } from './reader.js';
 import { escape as benchEscape } from './bench.js';
-import { onBooks, onLocked, shelve, restore, makeManual, addNotebook, index } from './books.js';
+import { onBooks, onLocked, shelve, unsaved, backup, restore, makeManual, addNotebook, index } from './books.js';
 import * as P from './panels.js';
 import { recall, dueCards } from './recall.js';
 import { sfx } from './audio.js';
@@ -39,7 +39,7 @@ const select = id => { let i = shown().findIndex(b => b.id === id); if (i < 0) {
 async function openAt(id, n, q, pages) { if (B.book?.id === id) { go(n); } else { if (B.book) await close(); select(id); await new Promise(r => setTimeout(r, 420)); await open(n); } if (q && B.book) { const k = q.toLowerCase(), hit = pages.flatMap((p, i) => p.toLowerCase().includes(k) ? [i + 1] : []); setHits(q, hit, Math.max(0, hit.indexOf(n))); } }
 Object.assign(P.app, { select, openAt, room, light: theme, mode: setMode, home: () => { viewIcon(); modes(); start().then(() => { if (B.book) setOn(false); }); }, leave: async () => { if (B.book) await close(); }, done: id => { refresh(id); due(); index(); }, changed: b => { if (B.book) { $('#r-title').textContent = b.title; theme(); } refresh(b.id); } });
 
-const KEYS = { find: () => P.libraryPanel(), tools: () => P.toolsPanel(), add: P.addPanel, library: () => P.libraryPanel(), log: P.logPanel, room: P.roomPanel, recall: () => { P.closePanel(); recall(openAt, due); } };
+const KEYS = { find: () => P.libraryPanel(), tools: () => P.toolsPanel(), add: P.addPanel, library: () => P.libraryPanel(), log: P.logPanel, room: () => P.roomPanel(), recall: () => { P.closePanel(); recall(openAt, due); } };
 $$('[data-k]').forEach(b => b.onclick = () => { if (!$('#panel').hidden && P.closePanel() && b === KEYS.on) { KEYS.on = null; return; } KEYS.on = b; KEYS[b.dataset.k](); }); P.dragShut();
 $('#p-prev').onclick = () => step(-1); $('#p-next').onclick = () => step(1); $('#brand').onclick = () => P.libraryPanel(); $('#panel-x').onclick = () => P.closePanel();
 $('#r-back').onclick = close; $('#r-view').onclick = flip; $('#mode').onclick = () => setMode(!S.set.plain); $('#r-find').onclick = () => P.findPanel(); $('#r-contents').onclick = P.contentsPanel; $('#r-look').onclick = P.lookPanel; $('#r-mark').onclick = flag; $('#r-focus').onclick = P.focusPanel; $('#r-return').onclick = goBack; $('#f-prev').onclick = () => turn(-1); $('#f-next').onclick = () => turn(1); $('#wheels').onclick = () => seek(); $('#seek-n').onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') seek(false); if (e.key === 'Enter') { const n = parseInt(e.target.value, 10); seek(false); if (n) go(n); } }; lampDoes(() => { const l = ['night', 'rain', 'red', 'noon']; S.set.room = l[(l.indexOf(S.set.room) + 1) % 4]; saveSet(); sfx.thud(); room(); });
@@ -49,8 +49,9 @@ let over = 0; addEventListener('dragover', e => { if (![...e.dataTransfer.types]
 
 addEventListener('keydown', e => {
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'checkbox' && t.type !== 'range', k = e.key; if (k === 'Escape') { if (P.closePanel() || benchEscape()) return; for (const q of ['#inkopts', '#box', '#seek']) if (!$(q).hidden) { $(q).hidden = true; return; } if (B.book && B.tool !== 'hand') return setTool('hand'); if (!$('#pick').hidden) return clearSel(); if (!$('#found').hidden) return setHits(''); if (B.book) close(); return; } if (typing || !$('#recall').hidden || !$('#bench').hidden) return;
-  const c = k.toLowerCase(); if (e.metaKey || e.ctrlKey) { if (c === 'z' && B.book) { e.preventDefault(); undoIt(!e.shiftKey); } if (c === 'f') { e.preventDefault(); B.book ? P.findPanel() : P.libraryPanel(); } return; } if (e.altKey) return;
+  const c = k.toLowerCase(); if (e.metaKey || e.ctrlKey) { if (c === 'z' && B.book) { e.preventDefault(); undoIt(!e.shiftKey); } if (c === 'p' && !window.claude) { e.preventDefault(); P.print(B.book || current()); } if (c === 'f') { e.preventDefault(); B.book ? P.findPanel() : P.libraryPanel(); } return; } if (e.altKey) return;
   if (k === '/') { e.preventDefault(); return B.book ? P.findPanel() : P.libraryPanel(); }
+  if (k === '?') return P.roomPanel(true);
   if (!B.book) { const m = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => choose(0), End: () => choose(1e9), Enter: () => /BUTTON/.test(t.tagName) || open() }[k]; if (m && $('#panel').hidden) m(); return; }
   const T = { v: 'hand', s: 'words', p: 'pen', n: 'pencil', h: 'mark', t: 'tape', k: 'note', e: 'erase', m: 'glass', o: 'shape', x: 'text', i: 'sign', a: 'pick' }; if (T[c]) return setTool(T[c]);
   const far = innerHeight * .85, m = { ArrowDown: () => scrollKey(90), ArrowUp: () => scrollKey(-90), Delete: () => { const b = [...$$('#pick button')].find(b => b.textContent === 'Delete'); b?.click(); }, Backspace: () => m.Delete(), w: flip, ArrowRight: () => turn(1), PageDown: () => scrollKey(far) || turn(1), ' ': () => /BUTTON/.test(t.tagName) || scrollKey(e.shiftKey ? -far : far) || turn(e.shiftKey ? -1 : 1), ArrowLeft: () => turn(-1), PageUp: () => scrollKey(-far) || turn(-1), Home: () => go(1), End: () => go(1e9), b: flag, c: P.contentsPanel, g: () => { e.preventDefault(); seek(true); }, f: P.focusPanel, z: () => undoIt(!e.shiftKey), r: goBack, '+': () => zoomKey(1), '=': () => zoomKey(1), '-': () => zoomKey(-1), 0: () => zoomKey(0) }[k.length === 1 ? c : k]; m?.();
@@ -62,6 +63,19 @@ addEventListener('pointerover', e => { const b = e.pointerType === 'mouse' && e.
 addEventListener('pointerdown', () => { clearTimeout(tipT); tip.hidden = true; $('#hint').hidden = true; }, true);
 export function hint(k, text, ms = 7000) { const s = S.set.seen ||= {}; if (s[k]) return; s[k] = 1; saveSet(); const e = $('#hint'); e.textContent = text; e.hidden = false; setTimeout(() => e.hidden = true, ms); }
 
+// A PDF handed over by the phone's share sheet, or opened with Carrel from a folder
+async function take(files) { if (B.book) await close(); const b = await shelve(files); if (b && files.length === 1) { select(b.id); await new Promise(r => setTimeout(r, 420)); open(); } }
+async function inbox() {
+  window.launchQueue?.setConsumer(async p => { if (p.files?.length) take(await Promise.all(p.files.map(f => f.getFile()))); });
+  if (!location.search.includes('in=')) return false; history.replaceState(null, '', './'); try { const c = await caches.open('inbox'), f = []; for (const k of await c.keys()) { const r = await c.match(k); f.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name')), { type: 'application/pdf' })); await c.delete(k); } if (f.length) take(f); return f.length > 0; } catch { return false; }
+}
+function nudge() { if (!unsaved() || Date.now() - (S.set.nudged || 0) < 7 * 864e5) return; S.set.nudged = Date.now(); saveSet(); setTimeout(() => B.book || toast('Your shelf has no recent backup', 'Back up', backup), 4500); }
+// Kept on the device for offline use. A new version waits until it is asked for, so nothing changes under an open book.
+async function offline() {
+  if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.search.includes('sw'))) return; try { const had = !!navigator.serviceWorker.controller, r = await navigator.serviceWorker.register('sw.js'), ask = w => toast('A new version of Carrel is ready', 'Reload', () => w.postMessage('go')); let done = false;
+    navigator.serviceWorker.addEventListener('controllerchange', async () => { if (!had || done) return; done = true; if (B.book) await close(); location.reload(); }); if (r.waiting && had) ask(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ask(w); }); }); } catch {}
+}
+
 (async () => {
   await Promise.all([openStore().then(loadState), ...['600 40px "Barlow Condensed"', '500 40px "Barlow Condensed"', '600 40px "Libre Caslon Condensed"', '500 40px "Libre Caslon Condensed"', '500 20px Barlow', '600 20px Barlow'].map(f => document.fonts.load(f).catch(() => {}))]);
   document.documentElement.dataset.room = S.set.room; initReader(P.findPanel, P.notePanel); onBooks((id, single) => { if (id) S.set.toured = 1; refresh(id); due(); if (single && S.set.plain) open(); }); onLocked(P.lockedPanel); setup({ pick: plate, open: () => open(), details: P.detailsPanel }); modes();
@@ -69,5 +83,5 @@ export function hint(k, text, ms = 7000) { const s = S.set.seen ||= {}; if (s[k]
   const first = !S.set.started && !S.books.length; if (first) { plate(null); try { await makeManual(); S.set.started = 1; saveSet(); } catch (e) { console.error(e); } } refresh();
   if (first) (async () => { try { await addNotebook('Lecture notes', 'lines', true); await addNotebook('Rough work', 'grid', true); refresh(current()?.id); } catch (e) { console.error(e); } })();
   due(); setTimeout(index, 3000); if (!S.set.plain && !wantsFlow()) setTimeout(warm, 2200); if (!durable) toast('This browser is not storing anything. Books last until you close it.');
-  if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (window.claude) nudge(); else { offline(); inbox().then(got => got || nudge()); }
 })();
