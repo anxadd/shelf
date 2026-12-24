@@ -53,7 +53,7 @@ const scribble = async (p, fx = .2, fy = .55) => { const [x, y] = await p.evalua
 }
 // ---- Phone sideways ----
 {
-  const p = await open(b, srv.url, PHONE_LANDSCAPE, 'land'); await ready(p); await shot(p, 'land-shelf'); await tap(p, '#p-open'); await inReader(p); await shot(p, 'land-reader');
+  const p = await open(b, srv.url, PHONE_LANDSCAPE, 'land'); await ready(p); await addBook(p); await wait(1500); await shot(p, 'land-shelf'); await tap(p, '#p-open'); await inReader(p); await shot(p, 'land-reader');
   const o = await overflow(p); check(!o.length, 'sideways: reader controls on screen ' + o.join(', ')); await p.goBack(); await onShelf(p);
   check(p.errors.length === 0, 'sideways: no errors');
   await p.context().close();
