@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Carrel</title>
+<meta name="claude:search" content="Carrel is a personal PDF library and study reader. Books stand in a line in 3D behind a large title, on a backdrop coloured by the cover in front. Open one to turn paper pages, write, highlight, sign, tape over answers for recall, set exam dates and time focus sessions. A normal mode scrolls PDFs plainly, and tools merge, split, trim, compress and edit pages. A PDF reader, editor and ebook shelf.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16120f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>html{background:#1d1712}</style>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/paper.css">
+<link rel="stylesheet" href="css/now.css">
+<link rel="preload" href="fonts/libre-caslon-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/home.js">
+<link rel="modulepreload" href="js/shelf.js">
+<link rel="modulepreload" href="js/covers.js">
+<link rel="modulepreload" href="js/tint.js">
+<link rel="modulepreload" href="js/pages.js">
+<link rel="modulepreload" href="js/pdf.js">
+<link rel="modulepreload" href="js/ink.js">
+<link rel="modulepreload" href="js/reader.js">
+<link rel="modulepreload" href="js/panels.js">
+<link rel="modulepreload" href="js/books.js">
+<link rel="modulepreload" href="js/matter.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="modulepreload" href="vendor/pdf.min.mjs">
+</head>
+<body data-mode="shelf">
+<script>/* Paint the last book you had in front before anything else has loaded */
+try{const b=JSON.parse(localStorage.getItem('carrel-boot')||'null');if(!b)window.__boot={title:'Bring in your first book',line:'Add a PDF and it stands here as a real one: paper you can turn, write on and tape over.',cta:'Add PDFs',n:2,tint:{}};if(b){for(const k in b.tint)k!='day'&&document.documentElement.style.setProperty('--t-'+k,b.tint[k]);if(b.tint.day)document.documentElement.setAttribute('data-day','');if(b.plain)document.body.setAttribute('data-plain','');window.__boot=b}}catch{}</script>
+
+<main id="shelf" aria-label="Bookshelf">
+  <canvas id="room" tabindex="0" aria-label="Your books. Left and right arrows move, Enter opens."></canvas>
+  <div id="list" hidden></div>
+  <header id="bar"><button id="brand" aria-label="Library">Carrel</button><span></span>
+    <button data-k="find" title="Search every book (/)" aria-label="Search every book"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button><button id="mode" title="Switch between 3D and normal" aria-label="Switch between 3D and normal"></button><button data-k="room" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M5 7h7M16 7h3M5 12h2M11 12h8M5 17h9M18 17h1"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="17" r="2"/></svg></button></header>
+  <section id="hero" aria-live="polite">
+    <h1 id="p-title"></h1>
+    <p id="p-line"></p>
+    <div id="p-track" aria-hidden="true"><i></i></div>
+    <div id="p-act"><button id="p-open" class="go">Open</button><button id="p-details">Details</button><span id="p-nav"><button id="p-prev" aria-label="Previous book"><svg viewBox="0 0 24 24"><path d="M14.500 6l-6 6 6 6"/></svg></button><b id="p-count"></b><button id="p-next" aria-label="Next book"><svg viewBox="0 0 24 24"><path d="M9.500 6l6 6-6 6"/></svg></button></span></div>
+  </section>
+  <nav id="keys" class="pill" aria-label="Library">
+    <button data-k="add" class="plus" title="Add PDFs or a notebook" aria-label="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button data-k="library"><svg viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 4v16M16.500 4.500l4 15"/></svg><span>Library</span></button>
+    <button data-k="recall"><svg viewBox="0 0 24 24"><path d="M3 9h18v6H3zM7 9l-2 6M12 9l-2 6M17 9l-2 6"/></svg><span>Recall</span><b id="due" hidden></b></button>
+    <button data-k="tools"><svg viewBox="0 0 24 24"><circle cx="6.500" cy="6.500" r="2.500"/><circle cx="6.500" cy="17.500" r="2.500"/><path d="M8.500 8L20 18M8.500 16L20 6"/></svg><span>Tools</span></button>
+    <button data-k="log"><svg viewBox="0 0 24 24"><path d="M4 20V10M9.500 20V4M15 20v-8M20.500 20V7"/></svg><span>Reading</span></button>
+  </nav>
+</main>
+
+<section id="reader" aria-label="Reader" hidden>
+  <header id="top">
+    <div class="pill"><button id="r-back" title="Back to the shelf (Esc)" aria-label="Back to the shelf"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="r-contents" title="Contents and marks (C)" aria-label="Contents and marks"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button><button id="r-find" title="Search (/)" aria-label="Search this book"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button></div>
+    <div class="pill" id="mid"><div id="r-title"></div><button id="r-return" hidden></button></div>
+    <div class="pill"><button id="r-mark" title="Bookmark (B)" aria-label="Bookmark" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button><button id="r-view" title="Book or scroll (W)" aria-label="Switch between book and scroll"></button><button id="r-focus" title="Focus timer (F)" aria-label="Focus timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.500"/><path d="M12 13V8.500M12 2.500v3M9.500 2.500h5"/></svg><span id="r-left" hidden></span></button><button id="r-look" title="Page look and layout" aria-label="Page look and layout"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button></div>
+  </header>
+  <canvas id="turn" aria-hidden="true"></canvas>
+  <div id="stage"></div>
+  <div id="scroll" tabindex="0" aria-label="Pages" hidden></div>
+  <canvas id="marks3" class="veil" aria-hidden="true"></canvas><canvas id="livem" class="veil" aria-hidden="true"></canvas><canvas id="live" class="veil" aria-hidden="true"></canvas>
+  <div id="glass" hidden><canvas></canvas></div>
+  <footer id="foot" class="pill" role="toolbar" aria-label="Pages and tools">
+    <button id="f-prev" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="wheels" title="Go to a page (G)" aria-label="Go to a page"></button><button id="f-next" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div id="rack"></div>
+    <button id="t-undo" title="Undo (Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 5L4 10l5 5M4.500 10H14a5 5 0 0 1 0 10h-3"/></svg></button><button id="t-redo" title="Redo (Shift Z)" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 5l5 5-5 5M19.500 10H10a5 5 0 0 0 0 10h3"/></svg></button>
+  </footer>
+  <div id="inkopts" class="pop dk" hidden></div><div id="box" class="pop dk" hidden></div>
+  <div id="seek" class="pop dk" hidden><canvas id="ruler" role="slider" tabindex="0" aria-label="Position in the book"></canvas><input id="seek-n" type="text" inputmode="numeric" aria-label="Page number"></div>
+  <div id="found" hidden></div>
+</section>
+
+<div id="pick" class="pop" hidden></div>
+<aside id="panel" hidden aria-label="Panel"><header><h2></h2><button id="panel-x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="panel-b"></div></aside>
+<section id="bench" hidden aria-label="Pages"></section>
+<section id="recall" hidden aria-label="Recall"></section>
+<div id="tip" role="tooltip" hidden></div>
+<div id="hint" class="pill" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="drop" hidden><p>Drop PDFs to shelve them</p></div>
+<input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<input type="file" id="restore" accept=".carrel" hidden>
+<script>{const b=window.__boot;if(b&&!b.plain){const t=document.getElementById('p-title'),s=document.createElement('span');s.textContent=b.title;t.append(s);t.style.setProperty('--n',b.n);{const l=document.createElement('span');l.textContent=b.line;document.getElementById('p-line').append(l)}document.getElementById('p-open').textContent=b.cta;document.getElementById('p-track').hidden=!b.pct;document.querySelector('#p-track i').style.width=(b.pct||0)+'%';document.getElementById('p-nav').hidden=!b.count;document.getElementById('p-count').textContent=b.count||'';if(b.exam){const e=document.createElement('b');e.textContent=b.exam;document.getElementById('p-line').append(e)}document.body.classList.add('ready')}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

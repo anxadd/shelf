@@ -1,0 +1,49 @@
+// Everything lives in this browser: books, files, marks, text, study log.
+let db = null; const mem = {}; export let durable = true;
+const STORES = ['books', 'files', 'marks', 'text', 'kv'];
+export async function openStore() {
+  try {
+    db = await new Promise((ok, no) => {
+      const r = indexedDB.open('carrel', 1);
+      r.onupgradeneeded = () => STORES.forEach(s => r.result.createObjectStore(s));
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('blocked'));
+    });
+    navigator.storage?.persist?.().catch(() => {});
+  } catch { db = null; durable = false; STORES.forEach(s => mem[s] = new Map()); }
+}
+const run = (s, mode, f) => new Promise((ok, no) => {
+  const t = db.transaction(s, mode), r = f(t.objectStore(s));
+  if (mode === 'readonly') r.onsuccess = () => ok(r.result); else t.oncomplete = () => ok();
+  t.onerror = () => no(t.error); t.onabort = () => no(t.error);
+});
+export const get = (s, k) => db ? run(s, 'readonly', o => o.get(k)) : Promise.resolve(mem[s].get(k));
+export const all = s => db ? run(s, 'readonly', o => o.getAll()) : Promise.resolve([...mem[s].values()]);
+export const put = (s, k, v) => db ? run(s, 'readwrite', o => o.put(v, k)) : Promise.resolve(void mem[s].set(k, v));
+export const del = (s, k) => db ? run(s, 'readwrite', o => o.delete(k)) : Promise.resolve(void mem[s].delete(k));
+
+// Live state
+export const S = {
+  books: [], log: {},
+  set: { room: 'night', paper: 'paper', age: .6, layout: 'auto', sound: true, vol: .6, sort: 'recent', shelf: '', focus: 25, plain: false, view: 'book' },
+};
+export async function loadState() {
+  S.books = await all('books'); S.log = await get('kv', 'log') || {}; Object.assign(S.set, await get('kv', 'set') || {});
+}
+export const saveSet = () => put('kv', 'set', S.set);
+export const saveLog = () => put('kv', 'log', S.log);
+export const saveBook = b => put('books', b.id, b);
+// Marks: one small record per book (tape, notes, flags) and one per written page, so a pen stroke saves only its own page.
+const span = async id => db ? await new Promise((ok, no) => { const o = db.transaction('marks').objectStore('marks'), out = [], r = o.openCursor(IDBKeyRange.bound(id + '/', id + '/\uffff')); r.onsuccess = () => { const c = r.result; if (!c) return ok(out); out.push([c.key, c.value]); c.continue(); }; r.onerror = () => no(r.error); }) : [...mem.marks].filter(([k]) => k.startsWith(id + '/'));
+export async function marksLite(id) { const m = await get('marks', id) || { v: 2, pages: {}, flags: [] }; for (const p of Object.values(m.pages)) p.s ||= []; return m; }
+export async function marksOf(id) { const m = await marksLite(id); m.imgs = m.imgs || {}; if (m.v === 2) for (const [k, v] of await span(id)) { const n = k.slice(id.length + 1); if (n === 'i') m.imgs = v; else (m.pages[n] ||= { t: [], n: [] }).s = v; } for (const p of Object.values(m.pages)) { p.s ||= []; p.t ||= []; p.n ||= []; } return m; }
+export async function putMarks(id, m, dirty = null) {   // dirty: a Set of page numbers, 'i' for pictures; null writes everything
+  const whole = !dirty || m.v !== 2; if (whole) for (const [k] of await span(id)) await del('marks', k); m.v = 2; const main = { v: 2, flags: m.flags || [], pages: {} };
+  for (const [n, p] of Object.entries(m.pages)) if (p.t?.length || p.n?.length) main.pages[n] = { t: p.t, n: p.n }; await put('marks', id, main);
+  for (const n of whole ? [...Object.keys(m.pages), 'i'] : dirty) { const v = n === 'i' ? (Object.keys(m.imgs || {}).length ? m.imgs : null) : (m.pages[n]?.s?.length ? m.pages[n].s : null); if (v) await put('marks', id + '/' + n, v); else if (!whole) await del('marks', id + '/' + n); }
+}
+export async function dropMarks(id) { for (const [k] of await span(id)) await del('marks', k); await del('marks', id); }
+export const shelves = () => [...new Set(S.books.map(b => b.shelf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+export function shown() {
+  const l = S.books.filter(b => !S.set.shelf || b.shelf === S.set.shelf), c = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
+  return l.sort({ recent: (a, b) => (b.opened || b.added) - (a.opened || a.added), title: c, author: (a, b) => (a.author || '~').localeCompare(b.author || '~') || c(a, b), exam: (a, b) => (a.exam || '9').localeCompare(b.exam || '9') || c(a, b) }[S.set.sort]);
+}

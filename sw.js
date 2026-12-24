@@ -1,0 +1,9 @@
+// Keeps the app itself on the device. Fresh files when online, the kept copy when not.
+const NAME = 'carrel-5', FILES = ['./', 'index.html', 'css/app.css', 'css/paper.css', 'css/now.css', ...['page', 'slide', 'touch', 'close', 'tape', 'card', 'tap', 'switch', 'bell'].map(f => `sound/${f}.mp3`), 'manifest.webmanifest', 'icons/icon-192.png', ...['main', 'util', 'store', 'audio', 'pdf', 'covers', 'shelf', 'ink', 'reader', 'gauges', 'books', 'panels', 'recall', 'doc', 'pages', 'book3', 'scroll', 'home', 'work', 'pdfwork', 'bench', 'matter', 'art', 'tint'].map(f => `js/${f}.js`), ...['three.module.min.js', 'three.core.min.js', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'pdf-lib.min.js', 'perfect-freehand.mjs'].map(f => 'vendor/' + f), ...['barlow-latin-400', 'barlow-latin-500', 'barlow-latin-600', 'barlow-condensed-latin-500', 'barlow-condensed-latin-600', 'libre-caslon-condensed-latin-500', 'libre-caslon-condensed-latin-600'].map(f => `fonts/${f}-normal.woff2`),
+  ...['FoxitDingbats.pfb', 'FoxitFixed.pfb', 'FoxitSerif.pfb', 'FoxitSerifBold.pfb', 'FoxitSerifItalic.pfb', 'FoxitSymbol.pfb', 'LiberationSans-Regular.ttf', 'LiberationSans-Bold.ttf', 'LiberationSans-Italic.ttf'].map(f => 'vendor/standard_fonts/' + f)];
+addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => skipWaiting())));
+addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('carrel-') && x !== NAME).map(x => caches.delete(x)))).then(() => clients.claim())));
+addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith((async () => { const c = await caches.open(NAME); try { const r = await fetch(e.request, { signal: AbortSignal.timeout(6000) }); if (r.ok) c.put(e.request, r.clone()); return r; } catch { return await c.match(e.request, { ignoreSearch: true }) || Response.error(); } })());
+});
