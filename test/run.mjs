@@ -128,6 +128,19 @@ test('the PDF tools make files that are right', async p => {
   is(r.written, [4, true, true, ['a note'], true], 'PDF with marks: ink drawn, paper clean, note kept, text box is real text'); ok(r.gs <= 4, 'a few drawing states, not one per stroke: ' + r.gs); is(r.small, [true, true, true], 'smaller, same words');
   is(r.numbers, ['5', '6', '7', '8'], 'page numbers from 5'); is(r.part, ['An ind', 'Power '], 'a part holds pages 3 and 4'); is(r.pics, [2, 595], 'pictures on A4 pages');
 });
+test('the page editor shows the pages of the book it was opened on', async p => {
+  const r = await p.evaluate(async () => { const k = await window.kit, L = window.PDFLib, mk = async (t, c) => { const d = await L.PDFDocument.create(); for (let i = 0; i < 2; i++) d.addPage([420, 594]).drawRectangle({ x: 0, y: 0, width: 420, height: 594, color: L.rgb(c, c, c) }); const f = new File([await d.save()], t + '.pdf', { type: 'application/pdf' }); return k.books.addPdf(f, f.name, { title: t }); }, dark = await mk('Dark', 0), light = await mk('Light', 1), bench = await import(new URL('js/bench.js', location.href).href);
+    const lum = async () => { for (let i = 0; i < 150; i++) { const c = document.querySelector('#bench .tile canvas'); if (c && c.width > 10) return c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[0]; await k.wait(100); } return -1; };
+    await bench.bench([dark]); const a = await lum(); bench.escape(); await bench.bench([light]); const b = await lum(); bench.escape(); return [a, b]; });
+  ok(r[0] >= 0 && r[0] < 60, 'first book is dark: ' + r[0]); ok(r[1] > 200, 'second book shows its own light pages: ' + r[1]);
+});
+test('a scan printed in Bangla is read in Bangla', async p => {
+  const r = await p.evaluate(async () => { const k = await window.kit, L = window.PDFLib, f = new FontFace('bn-test', `url(${new URL('fonts/book/bangla.ttf', location.href).href})`); await f.load(); document.fonts.add(f);
+    const line = 'বাংলাদেশ দক্ষিণ এশিয়ার একটি সুন্দর দেশ', d = await L.PDFDocument.create(), c = document.createElement('canvas'); c.width = 1260; c.height = 1782; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1260, 1782); g.fillStyle = '#111'; g.font = '52px bn-test'; for (let i = 0; i < 6; i++) g.fillText(line, 100, 260 + i * 110);
+    d.addPage([420, 594]).drawImage(await d.embedJpg(await (await fetch(c.toDataURL('image/jpeg', .9))).arrayBuffer()), { x: 0, y: 0, width: 420, height: 594 }); const file = new File([await d.save()], 'bn.pdf', { type: 'application/pdf' }), b = await k.books.addPdf(file, file.name, { title: 'Bangla scan' }); await k.scan.startScan(b, 'ben');
+    const w = (await k.store.scanOf(b.id, 1)) || [], got = new Set(w.map(x => x[0])); return [w.length, line.split(' ').filter(x => got.has(x.normalize('NFC'))).length]; });
+  ok(r[0] >= 20, 'words read: ' + r[0]); ok(r[1] >= 4, 'Bangla words read right: ' + r[1] + ' of 6');
+});
 test('the trim sheet fits a phone held sideways', async p => {
   await p.setViewportSize({ width: 844, height: 390 }); await p.evaluate(async W => { const k = await window.kit, b = await k.printed('Side', W); (await import(new URL('js/home.js', location.href).href)).refresh(b.id); }, WORDS); await p.waitForTimeout(900); await p.evaluate(() => document.querySelector('[data-k=tools]').click()); await p.click('#panel .tile:has-text("Trim margins")'); await p.waitForSelector('.cropper canvas'); const r = await p.evaluate(() => { const c = document.querySelector('.cropper').getBoundingClientRect(); return [c.width > 90, c.height > 120]; }); is(r, [true, true], 'the page to trim can be seen');
 });
