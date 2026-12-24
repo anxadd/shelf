@@ -7,8 +7,9 @@ import { addPdf } from './books.js';
 import { clothOf } from './covers.js';
 let items = [], sel = new Set(), books = [], pdfs = [], hist = [], home = null, last = -1, done = () => {}, io = null, uidn = 0, job = 0; const box = () => $('#bench');
 const I = { rot: '<path d="M19 12a7 7 0 1 1-2.200-5.100M19 4v4h-4"/>', del: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', crop: '<path d="M7 3v14h14M3 7h14v14"/>', dup: '<path d="M8 8h12v12H8zM16 8V4H4v12h4"/>', blank: '<path d="M6 3h12v18H6zM12 9v6M9 12h6"/>', add: '<path d="M4 5h7v14H4zM16 9v6M13 12h6"/>', out: '<path d="M5 12V4h10v8M10 9v11M6.500 16.500L10 20l3.500-3.500"/>', undo: '<path d="M9 5L4 10l5 5M4.500 10H14a5 5 0 0 1 0 10h-3"/>' };
+// Page pictures are kept by place in the bench, so every new bench starts with none
 export async function bench(list, { onDone, select, trim } = {}) {
-  done = onDone || (() => {}); items = []; sel = new Set(); books = []; pdfs = []; hist = []; last = -1; job++; thumbs = new Map(); queue = [];   // pictures are kept by place, so a new bench starts with none home = list.length === 1 ? list[0] : null; box().hidden = false; box().replaceChildren(h('p', { className: 'wait' }, 'Laying out the pages…'));
+  done = onDone || (() => {}); items = []; sel = new Set(); books = []; pdfs = []; hist = []; last = -1; job++; thumbs = new Map(); queue = []; home = list.length === 1 ? list[0] : null; box().hidden = false; box().replaceChildren(h('p', { className: 'wait' }, 'Laying out the pages…'));
   try { for (const b of list) await bring(b); } catch (e) { console.error(e); close(); toast('This PDF could not be opened'); return; } if (select) for (const n of select) if (items[n - 1]) sel.add(items[n - 1].id); render(); if (trim) trimmer();
 }
 async function bring(b, at = items.length) { let s = books.indexOf(b); if (s < 0) { s = books.push(b) - 1; pdfs[s] = await openPdf(await get('files', b.id), b.pw); } const v = (await pdfs[s].getPage(1)).getViewport({ scale: 1 }); items.splice(at, 0, ...Array.from({ length: pdfs[s].numPages }, (_, i) => ({ id: ++uidn, s, i, rot: 0, crop: null, w: v.width, h: v.height }))); }
