@@ -4,8 +4,9 @@ import * as T from 'three';
 import { clamp, lerp, calm, h } from './util.js';
 import { S } from './store.js';
 import { B, pm } from './doc.js';
-import { page, pages, paint, closeup, compose, drop, dropAll, DPR, PAPER, free, night, frame } from './pages.js';
+import { page, pages, paint, closeup, compose, drop, dropAll, DPR, PAPER, free, night, frame, ROOM, crisp } from './pages.js';
 import { clothOf } from './covers.js';
+import { lite, onFx, sample, relief, shadowSize } from './fx.js';
 import { sfx } from './audio.js';
 import { matter, studio, lampBase, board } from './matter.js';
 
@@ -31,16 +32,18 @@ function pageMat(back) {
   const m = new T.MeshStandardMaterial({ map: blank, bumpMap: M.paper, bumpScale: 1, roughness: .96, vertexColors: true, side: back ? T.BackSide : T.FrontSide }); m.shadowSide = T.DoubleSide; const u = m.userData.u = { dt: { value: blank }, dr: { value: new T.Vector4(0, 0, 0, 0) }, bt: { value: blank }, thru: { value: 0 }, sd: { value: new T.Vector3(0, 0, 1) }, ...shared };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = 'uniform sampler2D dt,bt,pt;uniform vec4 dr;uniform vec3 sd;uniform float thru,age,dark;\n' + s.fragmentShader.replace('#include <map_fragment>', `
 vec2 pu=${back ? 'vec2(1.-vMapUv.x,vMapUv.y)' : 'vMapUv'};vec3 c=texture2D(map,pu,-.8).rgb;c=mix(c,c*c,.45);if(dr.z>0.){vec2 q=(pu-dr.xy)/dr.zw;if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.)c=texture2D(dt,q).rgb;}
-vec2 su=pu*vec2(.92,1.3)+sd.xy;vec3 n1=texture2D(pt,su).rgb,n2=texture2D(pt,su*vec2(2.7,3.)+.37).rgb;
+vec2 su=pu*vec2(.92,1.3)+sd.xy;vec3 n1=texture2D(pt,su).rgb,n2=n1.gbr;\n#ifndef LITE\nn2=texture2D(pt,su*vec2(2.7,3.)+.37).rgb;\n#endif\n
 float o=sd.z>0.?pu.x:1.-pu.x,ed=min(1.-o,min(pu.y,1.-pu.y)*1.15);
 vec3 bk=texture2D(bt,vec2(1.-pu.x,pu.y),1.7).rgb;float lb=dot(bk,vec3(.3,.59,.11));c*=1.-thru*(1.-smoothstep(.15,.95,lb))*(.6+age*.6);
-if(dark<.5){float st=smoothstep(.36,.72,n1.r),sp=smoothstep(.79,.86,texture2D(pt,su*vec2(5.,5.)+sd.yx).r);
+if(dark<.5){float st=smoothstep(.36,.72,n1.r),sp=0.;\n#ifndef LITE\nsp=smoothstep(.79,.86,texture2D(pt,su*vec2(5.,5.)+sd.yx).r);\n#endif\n
  vec3 tan1=mix(vec3(1.),vec3(.955,.855,.66),age);c*=tan1;c*=mix(vec3(1.),vec3(.93,.86,.74),st*age*.75);c*=mix(vec3(1.),vec3(.84,.7,.52),smoothstep(.13,0.,ed+(n2.r-.5)*.07)*age*.62);c*=mix(vec3(1.),vec3(.8,.6,.42),sp*age*.42);
  c*=1.+(n1.g-.5)*(.05+age*.085)+(n2.g-.5)*(.03+age*.05);
  float cut=.006+age*.016*texture2D(pt,vec2(pu.y*2.3,sd.x)).b,rim=1.-o;if(age>.05){float in1=smoothstep(cut,cut-.0016,rim);c=mix(c,mix(vec3(.60,.45,.26),vec3(.94),1.-age)*(.86+n2.g*.28),in1);c*=1.-.26*age*smoothstep(.0035,0.,abs(rim-cut));}
 }else{c*=1.+(n1.g-.5)*.22;}
-diffuseColor.rgb*=c;`).replace('#include <bumpmap_pars_fragment>', '#include <bumpmap_pars_fragment>'); }; m.customProgramCacheKey = () => 'paper' + back; return m;
+diffuseColor.rgb*=c;`).replace('#include <bumpmap_pars_fragment>', '#include <bumpmap_pars_fragment>'); }; m.customProgramCacheKey = () => 'paper' + back; plain(m); return m;
 }
+function plain(m) { const l = lite(); if (m.userData.u) { if (!!m.defines.LITE !== l) { if (l) m.defines.LITE = 1; else delete m.defines.LITE; m.needsUpdate = true; } } relief(m, !l); }
+function dressDown() { if (!R) return; shadowSize(sun, lite() ? 1024 : 2048); scene.traverse(o => { for (const m of [o.material].flat()) if (m) plain(m); }); R.shadowMap.needsUpdate = true; draw(); } onFx(dressDown);
 function grid(nx, ny) { const g = new T.PlaneGeometry(1, 1, nx, ny); g.setAttribute('color', new T.BufferAttribute(new Float32Array((nx + 1) * (ny + 1) * 3).fill(1), 3)); return g; }
 function topPage(sgn) { const m = new T.Mesh(grid(32, 1), pageMat(false)); m.receiveShadow = true; m.userData.sgn = sgn; shell.add(m); return m; }
 function layTop(m, t, group) {   // one page resting on its stack
@@ -86,9 +89,9 @@ class Sheet {
 }
 
 /* ---- Page pictures on the paper ---- */
-const srgb = t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t; };
+const srgb = t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = R?.capabilities.getMaxAnisotropy() || 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t; };
 function dress(m, n) { const p = n >= 1 && n <= B.N ? page(n) : null; m.userData.n = n; m.material.map = p?.tex || blank; const u = m.material.userData.u, k = n % 2 ? n + 1 : n - 1, q = k >= 1 && k <= B.N ? pages.get(k) : null; u.sd.value.set((n >> 1) * .377 % 1, (n >> 1) * .619 % 1, n % 2 ? 1 : -1); u.bt.value = q?.tex || blank; u.thru.value = q?.tex ? .2 : 0; u.dr.value.set(0, 0, 0, 0); if (p?.dt && view.z > 1.05) { u.dt.value = p.dt; u.dr.value.copy(p.dr); } if (p && !p.tex) want(n); }
-const texW = () => Math.min(base.k * PW * (DPR() < 1.5 ? 1.6 : DPR() * 1.12), 2400 * B.A, 2400);
+const texW = () => base.k * PW * DPR() * ROOM;
 async function want(n) { if (n < 1 || n > B.N) return; const p = page(n); if (await paint(p, texW(), () => Math.abs(n - B.at) < 12 || sheets.some(s => s.pf === n || s.pb === n))) { upload(p); refit(n); } }
 function upload(p) {   // the page and its marks become one picture on the graphics card
   if (!p.base?.width || !R) return; scratch ||= document.createElement('canvas'); if (scratch.width !== p.W || scratch.height !== p.base.height) { scratch.width = p.W; scratch.height = p.base.height; if (p.tex) { p.tex.dispose(); p.tex = null; } } if (p.tex && p.texW !== p.W) { p.tex.dispose(); p.tex = null; }
@@ -129,10 +132,10 @@ export const wake = draw;
 function tick(now) {
   raf = 0; if (!live) return; const dt = last ? Math.min(.05, (now - last) / 1000) : STEP; last = now; let go = false;
   if (openRun) { openRun(dt); go = true; }
-  if (sheets.length) { acc = Math.min(acc + dt, .06); while (acc >= STEP) { acc -= STEP; for (const s of sheets) s.step(STEP); for (let i = 1; i < sheets.length; i++) sheets[i].behind(sheets[i - 1]); } land(); for (const s of sheets) s.mesh(); go = true; R.shadowMap.needsUpdate = true; }
+  if (sheets.length && dt !== STEP) sample(dt * 1000); if (sheets.length) { acc = Math.min(acc + dt, .06); while (acc >= STEP) { acc -= STEP; for (const s of sheets) s.step(STEP); for (let i = 1; i < sheets.length; i++) sheets[i].behind(sheets[i - 1]); } land(); for (const s of sheets) s.mesh(); go = true; if (!lite() || (odd ^= 1) || !sheets.length) R.shadowMap.needsUpdate = true; }
   const x = wantX(), was = cx; cx = calm ? x : lerp(cx, x, 1 - Math.exp(-dt / .11)); if (Math.abs(cx - x) > .004) go = true; else cx = x;
   for (const [, q] of tapes) { const u = q.userData; if (u.k !== u.to) { u.k = u.to > u.k ? Math.min(1, u.k + dt / .32) : Math.max(0, u.k - dt / .22); bend(q); go = true; R.shadowMap.needsUpdate = true; } }
-  aim(); R.render(scene, cam); onmove(); if (go) raf = requestAnimationFrame(tick); else last = 0;
+  aim(); R.render(scene, cam); onmove(); if (go) raf = requestAnimationFrame(tick); else { last = 0; sample(0, true); }
 }
 function land() {
   let ch = false; while (sheets.length && sheets[0].rest >= 1 && sheets[0].dir < 0 && !sheets[0].hold) { const s = sheets.shift(); a = s.k1 + 1; s.end(); ch = true; } while (sheets.length && sheets.at(-1).rest >= 1 && sheets.at(-1).dir > 0 && !sheets.at(-1).hold) { const s = sheets.pop(); b = s.k0; s.end(); ch = true; } if (!ch) return; sfx.land(); if (!sheets.length) { a = b; } settle(); if (!sheets.length) { tapeMeshes(); done(); }
@@ -179,8 +182,8 @@ export function swing(open) { if (!open && sheets.length) { for (const s of shee
 
 /* ---- Set-up ---- */
 export function init(canvas, { move, rest }) {
-  onmove = move; onrest = rest; if (R) return; cv = canvas; R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.toneMapping = T.NoToneMapping; scene = new T.Scene(); cam = new T.PerspectiveCamera(33, 1, 1, 400);
-  M = matter(); shared.pt.value = M.paper; const ph = innerWidth <= 640; sun = new T.SpotLight(0xffffff, 1, 0, .95, .9, 2); sun.position.set(15, 21, 38); sun.castShadow = true; sun.shadow.mapSize.set(ph ? 1024 : 2048, ph ? 1024 : 2048); sun.shadow.camera.near = 18; sun.shadow.camera.far = 90; sun.shadow.radius = 5; sun.shadow.bias = -.0008; sun.shadow.normalBias = .06; sun.target.position.set(1, 0, 0); scene.add(sun, sun.target); fill = new T.HemisphereLight(0xffffff, 0xffffff, 1); fill.position.set(-.3, .5, 1); scene.add(fill); for (const t of [M.paper, M.edges, M.leather]) t.anisotropy = R.capabilities.getMaxAnisotropy();
+  onmove = move; onrest = rest; if (R) return; cv = canvas; R = new T.WebGLRenderer({ canvas, antialias: !(lite() && DPR() >= 2), powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.toneMapping = T.NoToneMapping; scene = new T.Scene(); cam = new T.PerspectiveCamera(33, 1, 1, 400);
+  M = matter(); shared.pt.value = M.paper; const ph = innerWidth <= 640; sun = new T.SpotLight(0xffffff, 1, 0, .95, .9, 2); sun.position.set(15, 21, 38); sun.castShadow = true; sun.shadow.mapSize.set(lite() ? 1024 : 2048, lite() ? 1024 : 2048); sun.shadow.camera.near = 18; sun.shadow.camera.far = 90; sun.shadow.radius = 5; sun.shadow.bias = -.0008; sun.shadow.normalBias = .06; sun.target.position.set(1, 0, 0); scene.add(sun, sun.target); fill = new T.HemisphereLight(0xffffff, 0xffffff, 1); fill.position.set(-.3, .5, 1); scene.add(fill); for (const t of [M.paper, M.edges, M.leather]) t.anisotropy = R.capabilities.getMaxAnisotropy();
   const t = document.createElement('canvas'); t.width = 64; t.height = 32; const q = t.getContext('2d'); q.fillStyle = '#ef6c25'; q.fillRect(0, 0, 64, 32); q.fillStyle = '#e25e17'; for (let i = -1; i < 5; i++) { q.beginPath(); q.moveTo(i * 16, 32); q.lineTo(i * 16 + 8, 32); q.lineTo(i * 16 + 22, 0); q.lineTo(i * 16 + 14, 0); q.fill(); } const tt = srgb(new T.CanvasTexture(t)); tt.wrapS = T.RepeatWrapping; boards.tape = lam3({ map: tt, side: T.DoubleSide });
   cv.addEventListener('webglcontextrestored', () => { for (const p of pages.values()) if (p.base) { p.tex = null; upload(p); } settle(); R.shadowMap.needsUpdate = true; draw(); });
 }
@@ -193,7 +196,7 @@ function paperStuff() { shared.age.value = S.set.paper === 'white' ? 0 : S.set.a
 export function theme() {
   if (!shell) return; const [lc, fc, fk, dc] = LIT[S.set.room]; sun.color.set(lc); sun.intensity = Math.PI * (1 - fk) * 2570 / .84; fill.color.set(fc); fill.groundColor.set(fc).multiplyScalar(.75); fill.intensity = Math.PI * fk * 1.15; shared.age.value = S.set.paper === 'white' ? 0 : S.set.age ?? .6;
   if (!desk) { desk = new T.Mesh(new T.PlaneGeometry(170, 130), new T.MeshStandardMaterial({ map: M.plaster, bumpMap: M.grit, bumpScale: .8, roughness: .8 })); desk.receiveShadow = true; scene.add(desk); if (!lampG) { lampG = lampBase(studio(R, 0xffe2b0)); scene.add(lampG); } measure(); } desk.material.color.set(dc); scene.background = new T.Color(dc).multiplyScalar(.3);
-  for (const k of [stacks.l, stacks.r]) k.material.color.set(night() ? 0x4c463f : S.set.paper === 'white' ? 0xffffff : 0xfff0d6); boards.cl.color.set(clothOf(B.book)).multiplyScalar(1.25); R.shadowMap.needsUpdate = true; draw();
+  scene.traverse(o => { for (const m of [o.material].flat()) if (m) plain(m); }); for (const k of [stacks.l, stacks.r]) k.material.color.set(night() ? 0x4c463f : S.set.paper === 'white' ? 0xffffff : 0xfff0d6); boards.cl.color.set(clothOf(B.book)).multiplyScalar(1.25); R.shadowMap.needsUpdate = true; draw();
 }
 export function onLamp(px, py) { if (!lampG?.visible) return false; ray.setFromCamera(v2.set(px / W * 2 - 1, 1 - py / H * 2), cam); return ray.intersectObject(lampG, true).length > 0; }
 export function relayout(repaint) { if (!live) return; for (const s of sheets) s.end(); sheets = []; a = b = clamp(B.at >> 1, 0, SN); if (repaint) { dropAll(); paperStuff(); } side = B.at % 2 ? 1 : -1; view = { z: 1, x: 0, y: 0 }; measure(); cx = wantX(); settle(); theme(); tapeMeshes(); R.shadowMap.needsUpdate = true; aim(); near(); draw(); }
@@ -206,10 +209,10 @@ export function peel(n, id, off) { const q = tapes.get(id); if (q) { q.userData.
 export function pan(dx, dy) { const k = base.k * view.z; view.x -= dx / k; view.y += dy / k; rein(); draw(); later(); }
 function rein() { if (view.z <= 1.03) { view = { z: 1, x: 0, y: 0 }; return; } const k = base.k * view.z, mx = Math.max(0, (one ? PW : PW * 2) / 2 - W / k / 2 + 60 / k), my = Math.max(0, PH / 2 - H / k / 2 + 90 / k); view.x = clamp(view.x, -mx, mx); view.y = clamp(view.y, -my, my); }
 export function zoomAt(z, px, py) { z = clamp(z, 1, 7); const k0 = base.k * view.z, k1 = base.k * z, dx = px - W / 2 - base.ox, dy = py - H / 2 - base.oy; view.x += dx / k0 - dx / k1; view.y -= dy / k0 - dy / k1; view.z = z; rein(); draw(); later(); }
-function later() { clearTimeout(zt); zt = setTimeout(() => { for (const n of shown()) detail(page(n)); }, 170); }
+let zl = 0, odd = 0; function later() { clearTimeout(zt); const t = performance.now(); zt = setTimeout(() => { zl = performance.now(); for (const n of shown()) detail(page(n)); }, t - zl > 260 ? 0 : 50); }
 async function detail(p) {   // when zoomed in, redraw just the part on screen at full sharpness
   const kill = () => { p.dt?.dispose(); p.dt = null; free(p.sbase); p.sbase = null; for (const m of [tops.l, tops.r]) if (m.userData.n === p.n) dress(m, p.n); draw(); }; if (view.z < 1.15) { if (p.dt) kill(); return; } const SW = base.k * PW * view.z * DPR(); if (SW < p.W * 1.1) return; let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]]) { const [x, y] = extend(p.n, u * W, v * H); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } x0 = clamp(x0 - .02, 0, 1); y0 = clamp(y0 - .02, 0, 1); x1 = clamp(x1 + .02, 0, 1); y1 = clamp(y1 + .02, 0, 1); if (x1 - x0 < .01 || y1 - y0 < .01) return;
-  const r = [x0, y0, x1 - x0, y1 - y0], q = Math.min(1, 4096 / (r[2] * SW), 4096 / (r[3] * SW / B.A), Math.sqrt(9e6 / (r[2] * r[3] * SW * SW / B.A))), id = p.did = (p.did || 0) + 1; try { const c = await closeup(p, r, SW * q, () => live && p.did === id && !p.gone); if (p.did !== id || !live) return; free(p.sbase); p.sbase = c; p.sr = r; p.sw = SW * q; sharpen(p); draw(); } catch {}
+  const r = [x0, y0, x1 - x0, y1 - y0], q = crisp(r, SW, B.A), id = p.did = (p.did || 0) + 1; try { const c = await closeup(p, r, SW * q, () => live && p.did === id && !p.gone); if (p.did !== id || !live) return; free(p.sbase); p.sbase = c; p.sr = r; p.sw = SW * q; sharpen(p); draw(); } catch {}
 }
 function sharpen(p) { if (!p.sbase?.width) return; const c = h('canvas', { width: p.sbase.width, height: p.sbase.height }), g = c.getContext('2d'); g.drawImage(p.sbase, 0, 0); compose(g, p, p.sw, p.sr[0] * p.sw, p.sr[1] * p.sw / B.A, { pins: true }); p.dt?.dispose(); p.dt = new T.CanvasTexture(c); p.dt.colorSpace = T.SRGBColorSpace; p.dt.generateMipmaps = false; p.dt.minFilter = T.LinearFilter; R.initTexture(p.dt); p.dr = new T.Vector4(p.sr[0], 1 - p.sr[1] - p.sr[3], p.sr[2], p.sr[3]); for (const m of [tops.l, tops.r]) if (m.userData.n === p.n) dress(m, p.n); }
 // the closed cover, for the moment the book leaves the shelf

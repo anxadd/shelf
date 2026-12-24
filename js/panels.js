@@ -11,6 +11,7 @@ import { addNotebook, addPdf, RULE, removeBook, notesMd, backup, shelve } from '
 import { CLOTH, clothOf } from './covers.js';
 import { setRoom, refresh, current, coverOf } from './home.js';
 import { sfx } from './audio.js';
+import { setFx } from './fx.js';
 import { LANGS, job, survey, startScan, stopScan, onScan } from './scan.js';
 import { dial } from './gauges.js';
 let from = null, last = null, wide = 0, closing = null; export const app = {};
@@ -73,6 +74,7 @@ let installer = null; addEventListener('beforeinstallprompt', e => { e.preventDe
 export function roomPanel(keys) {
   const used = h('p', { className: 'dim', style: 'margin-bottom:12px' }); used.textContent = 'Books and marks live only in this browser. One file holds all of it. ' + (S.set.backed ? `Last saved ${ago(S.set.backed)}.` : 'No backup saved yet.'); navigator.storage?.estimate?.().then(e => { if (e.usage) used.textContent += ` Using ${size(e.usage)}.`; }).catch(() => {});
   wide = 440; panel('Settings', durable ? null : h('p', {}, 'This browser is not letting Carrel store anything. Books will be gone when you close it.'), part('Lamp', lamps()), h('div', {}, tick('Normal mode, no 3D', S.set.plain, v => app.mode(v)), tick('Sounds', S.set.sound, v => { S.set.sound = v; saveSet(); vol.hidden = !v; }), vol, full()),
+    S.set.plain ? null : part('3D effects', seg([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']], S.set.fx || 'auto', setFx), h('p', { className: 'dim', style: 'margin-top:12px' }, `Light eases off paper grain and shadow detail for a smoother book. Pages and text stay fully sharp either way.${(S.set.fx || 'auto') === 'auto' && S.set.slow ? ' Automatic is using Light on this device.' : ''}`)),
     part('Backup', used, h('div', { className: 'btns' }, btn('Save a backup', backup), btn('Restore', () => $('#restore').click()))),
     installer ? part('App', btn('Install Carrel on this device', async () => { const p = installer; installer = null; p.prompt(); await p.userChoice; closePanel(); })) : null, h('details', { open: keys === true }, h('summary', {}, 'Keyboard'), h('div', { className: 'keyrows' }, [['← →', 'Book or page'], ['Enter', 'Open'], ['Esc', 'Back'], ['/', 'Search'], ['V S A', 'Hand, select words, move marks'], ['P N H E', 'Pen, pencil, highlighter, eraser'], ['O X I', 'Shapes, text box, signature'], ['T K', 'Tape, note'], ['W', 'Book or scroll'], ['M', 'Reading glass'], ['B', 'Bookmark'], ['G C', 'Go to page, contents'], ['F', 'Focus timer'], ['+ − 0', 'Zoom'], ['Z', 'Undo, with Shift redo'], ['Ctrl P', 'Print'], ['?', 'This list']].flatMap(([k, t]) => [h('kbd', {}, k), h('span', {}, t)]))));
   if (keys === true) $('#panel-b details').scrollIntoView({ block: 'start' });

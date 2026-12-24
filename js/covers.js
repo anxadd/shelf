@@ -34,11 +34,11 @@ export function drawCover(b, W, H, img) {
 export function drawSpine(b, T, H) {   // T across the spine, H along it
   const cv = document.createElement('canvas'); cv.width = T; cv.height = H; const c = cv.getContext('2d'), col = clothOf(b), ink = foil(col), f = faceOf(b);
   c.fillStyle = col; c.fillRect(0, 0, T, H);
-  const [ta, , td] = tones(col); c.fillStyle = ta; c.fillRect(0, H * .9, T, H * .1); c.fillStyle = td; c.beginPath(); c.arc(T / 2, H * .95, Math.min(T * .2, 16), 0, 7); c.fill(); c.fillStyle = ink;
-  c.save(); c.translate(T / 2, H * .055); c.rotate(Math.PI / 2); c.textBaseline = 'middle'; const room = H * .81; let px = Math.min(T * .6, 92);
-  c.font = font(f, px); let t = b.title; while (c.measureText(t).width > room && px > Math.min(T * .34, 40)) { px *= .95; c.font = font(f, px); }
+  const [ta, , td] = tones(col); c.fillStyle = ta; c.fillRect(0, H * .9, T, H * .1); c.fillStyle = td; c.beginPath(); c.arc(T / 2, H * .95, Math.min(T * .2, H / 64), 0, 7); c.fill(); c.fillStyle = ink;
+  c.save(); c.translate(T / 2, H * .055); c.rotate(Math.PI / 2); c.textBaseline = 'middle'; const room = H * .81; let px = Math.min(T * .6, H * .09);
+  c.font = font(f, px); let t = b.title; while (c.measureText(t).width > room && px > Math.min(T * .34, H * .039)) { px *= .95; c.font = font(f, px); }
   if (c.measureText(t).width > room) { while (t.length > 3 && c.measureText(t + '…').width > room) t = t.slice(0, -1); t = t.trim() + '…'; }
-  c.fillText(t, 0, 2); c.restore();
+  c.fillText(t, 0, H / 512); c.restore();
   return cv;
 }
 // Looks at page one: is it a cover, and what colour is it?

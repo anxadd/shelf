@@ -15,7 +15,7 @@ export async function carry(list, blob) {
 }
 // Swaps the file inside a book and refreshes everything that depended on it
 export async function refile(b, blob, marks) {
-  const pdf = await openPdf(blob); try { const p = await pdf.getPage(1), v = p.getViewport({ scale: 1 }), c = h('canvas', { width: 640, height: Math.round(640 * v.height / v.width) }); await draw(p, fit(p, 640, c.height), c); const j = judge(c); Object.assign(b, { pages: pdf.numPages, aspect: v.width / v.height, leaf: marks?.leaf || await leafOf(pdf), size: blob.size, at: Math.min(b.at || 1, pdf.numPages), thumb: await new Promise(r => c.toBlob(r, 'image/jpeg', .86)) }); delete b.pw; if (!b.nb) { b.cover = b.cover && j.cover; } } finally { pdf.destroy(); }
+  const pdf = await openPdf(blob); try { const p = await pdf.getPage(1), v = p.getViewport({ scale: 1 }), c = h('canvas', { width: 1280, height: Math.round(1280 * v.height / v.width) }); await draw(p, fit(p, 1280, c.height), c); const j = judge(c); Object.assign(b, { pages: pdf.numPages, aspect: v.width / v.height, leaf: marks?.leaf || await leafOf(pdf), size: blob.size, at: Math.min(b.at || 1, pdf.numPages), thumb: await new Promise(r => c.toBlob(r, 'image/jpeg', .92)), hd: 1, rev: uid() }); delete b.pw; if (!b.nb) { b.cover = b.cover && j.cover; } } finally { pdf.destroy(); }
   await put('files', b.id, blob); await put('text', b.id, undefined).catch(() => {}); if (marks) await putMarks(b.id, marks); await saveBook(b); return b;
 }
 /* A copy of the PDF with every mark drawn into it, as sharp shapes rather than a picture */

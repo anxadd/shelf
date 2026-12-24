@@ -22,7 +22,7 @@ async function look(pdf, n, w) {
 }
 export function stopScan() { job.id = job.run = null; S.set.scanning = null; saveSet(); chip(); hook(); }
 export async function startScan(b, lang, again = false) {
-  if (job.id) { toast('Already reading a book. Let that finish first'); return; } S.set.ocr = lang; S.set.scanning = { id: b.id, lang }; saveSet(); const me = job.run = {}, pic = b.thumb, on = () => job.run === me && S.books.includes(b) && b.thumb === pic; job.id = b.id; Object.assign(job, { done: 0, total: 0, title: b.title, n: 0 }); chip(); hook(); let pdf, hands = [], bad = 0, wrote = 0, full = false;
+  if (job.id) { toast('Already reading a book. Let that finish first'); return; } S.set.ocr = lang; S.set.scanning = { id: b.id, lang }; saveSet(); const me = job.run = {}, rev = b.rev ||= '0', on = () => job.run === me && S.books.includes(b) && b.rev === rev; job.id = b.id; Object.assign(job, { done: 0, total: 0, title: b.title, n: 0 }); chip(); hook(); let pdf, hands = [], bad = 0, wrote = 0, full = false;
   try {
     pdf = await openPdf(await get('files', b.id), b.pw); const s = await survey(b, pdf), list = s ? (again ? s.low : s.left) : [], from = B.book?.id === b.id ? B.at : b.at || 1, todo = [...list.filter(n => n >= from), ...list.filter(n => n < from)]; if (!on()) return; job.total = todo.length; chip(); let tail = Promise.resolve();
     if (todo.length) await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).catch(() => { throw new Error('blocked'); });

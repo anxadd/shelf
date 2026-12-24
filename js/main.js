@@ -7,6 +7,7 @@ import { onBooks, onLocked, shelve, unsaved, backup, restore, makeManual, addNot
 import * as P from './panels.js';
 import { recall, dueCards } from './recall.js';
 import { sfx } from './audio.js';
+import { onSlow, setFx } from './fx.js';
 import { job, survey, resumeScan } from './scan.js';
 import { tintOf, paintTint } from './tint.js';
 import { shown } from './store.js';
@@ -81,7 +82,7 @@ async function offline() {
 
 (async () => {
   await Promise.all([openStore().then(loadState), ...['600 40px "Barlow Condensed"', '500 40px "Barlow Condensed"', '600 40px "Libre Caslon Condensed"', '500 40px "Libre Caslon Condensed"', '500 20px Barlow', '600 20px Barlow'].map(f => document.fonts.load(f).catch(() => {}))]);
-  document.documentElement.dataset.room = S.set.room; initReader(P.findPanel, P.notePanel); askScan(P.scanPanel); onBooks((id, single) => { if (id) S.set.toured = 1; refresh(id); due(); if (single && S.set.plain) open(); }); onLocked(P.lockedPanel); setup({ pick: plate, open: () => open(), details: P.detailsPanel }); modes();
+  document.documentElement.dataset.room = S.set.room; initReader(P.findPanel, P.notePanel); askScan(P.scanPanel); onSlow(() => toast('Page turns were slow here, so effects are now light. Text stays sharp', 'Undo', () => setFx('full'))); onBooks((id, single) => { if (id) S.set.toured = 1; refresh(id); due(); if (single && S.set.plain) open(); }); onLocked(P.lockedPanel); setup({ pick: plate, open: () => open(), details: P.detailsPanel }); modes();
   if (!await start()) toast('3D is switched off in this browser, so this is the normal view'); modes();
   const first = !S.set.started && !S.books.length; if (first) { plate(null); try { await makeManual(); S.set.started = 1; saveSet(); } catch (e) { console.error(e); } } refresh();
   if (first) (async () => { try { await addNotebook('Lecture notes', 'lines', true); await addNotebook('Rough work', 'grid', true); refresh(current()?.id); } catch (e) { console.error(e); } })();

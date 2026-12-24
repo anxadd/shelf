@@ -8,9 +8,9 @@ const tidy = s => (s = s.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\
 const junk = /^(microsoft|untitled|slide ?\d*$|document\d*$|powerpoint|presentation\d*$|title$|.*\.(docx?|pptx?|pdf|indd|tex|dvi|qxd)$)/i;
 export async function addPdf(blob, name, extra = {}) {
   const pdf = await openPdf(blob, extra.pw); try {
-    const info = (await pdf.getMetadata().catch(() => null))?.info || {}, p = await pdf.getPage(1), v = p.getViewport({ scale: 1 }), w = 640, hh = Math.round(w * v.height / v.width), c = h('canvas', { width: w, height: hh }); await draw(p, fit(p, w, hh), c);
-    const j = judge(c), mt = (info.Title || '').trim(), b = { id: uid(), title: mt.length > 3 && !junk.test(mt) ? mt : (name && tidy(name)) || 'Untitled', author: (info.Author || '').trim().replace(/^(anonymous|unknown|user|admin|owner|windows user|hp|dell|lenovo|asus|acer)$/i, '').slice(0, 80), pages: pdf.numPages, aspect: v.width / v.height, name, size: blob.size, added: Date.now(), at: 1, far: 1, shelf: '', cover: j.cover, cloth: j.cloth, ...extra };
-    b.thumb = await new Promise(r => c.toBlob(r, 'image/jpeg', .86)); await put('files', b.id, blob); await saveBook(b); S.books.push(b); return b;
+    const info = (await pdf.getMetadata().catch(() => null))?.info || {}, p = await pdf.getPage(1), v = p.getViewport({ scale: 1 }), w = 1280, hh = Math.round(w * v.height / v.width), c = h('canvas', { width: w, height: hh }); await draw(p, fit(p, w, hh), c);
+    const j = judge(c), mt = (info.Title || '').trim(), b = { id: uid(), title: mt.length > 3 && !junk.test(mt) ? mt : (name && tidy(name)) || 'Untitled', author: (info.Author || '').trim().replace(/^(anonymous|unknown|user|admin|owner|windows user|hp|dell|lenovo|asus|acer)$/i, '').slice(0, 80), pages: pdf.numPages, aspect: v.width / v.height, name, size: blob.size, added: Date.now(), at: 1, far: 1, shelf: '', cover: j.cover, cloth: j.cloth, hd: 1, ...extra };
+    b.thumb = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); await put('files', b.id, blob); await saveBook(b); S.books.push(b); return b;
   } finally { pdf.destroy(); }
 }
 export async function shelve(files, asShelf) {
@@ -24,7 +24,7 @@ export async function shelve(files, asShelf) {
 // Reads books for search, one at a time, and only while nothing is open
 let askKey = () => {}; export const onLocked = f => askKey = f;
 let idx = false; const quiet = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : setTimeout(r, 400));
-export async function index() { if (idx) return; idx = true; for (const b of [...S.books]) { await quiet(); while (document.body.dataset.mode === 'reader' || document.hidden) await new Promise(r => setTimeout(r, 3000)); try { if (await get('text', b.id)) continue; const blob = await get('files', b.id); if (!blob) continue; const p = await openPdf(blob, b.pw); await bookText(b.id, p); await p.destroy(); } catch {} } idx = false; }
+export async function index() { if (idx) return; idx = true; for (const b of [...S.books]) { await quiet(); while (document.body.dataset.mode === 'reader' || document.hidden) await new Promise(r => setTimeout(r, 3000)); try { const old = b.cover && !b.hd; if (!old && await get('text', b.id)) continue; const blob = await get('files', b.id); if (!blob) continue; const p = await openPdf(blob, b.pw); await bookText(b.id, p); if (old) { const g = await p.getPage(1), v = g.getViewport({ scale: 1 }), c = h('canvas', { width: 1280, height: Math.round(1280 * v.height / v.width) }); await draw(g, fit(g, 1280, c.height), c); b.thumb = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); b.hd = 1; await saveBook(b); after(); } await p.destroy(); } catch {} } idx = false; }
 export async function removeBook(b) { S.books = S.books.filter(x => x !== b); for (const s of ['books', 'files', 'text']) await del(s, b.id); await dropMarks(b.id); after(); toast('Removed'); }
 
 const lib = () => window.PDFLib ? Promise.resolve(window.PDFLib) : new Promise((ok, no) => document.head.append(h('script', { src: new URL('../vendor/pdf-lib.min.js', import.meta.url).href, onload: () => ok(window.PDFLib), onerror: no })));

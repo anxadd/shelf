@@ -4,11 +4,13 @@ import { S } from './store.js';
 import { B, pm, inset } from './doc.js';
 import { draw, fit, words, links, STALE } from './pdf.js';
 import { stroke } from './ink.js';
-export const DPR = () => Math.min(devicePixelRatio || 1, 2.5), CAP = 5e6; export const night = () => S.set.paper === 'night';
+// Always the screen's own sharpness. ROOM is how far a page can be zoomed before it has to be drawn again, and LIM the largest picture every browser will hold.
+export const DPR = () => Math.min(devicePixelRatio || 1, 4), touch = matchMedia('(pointer:coarse)').matches, ROOM = touch ? 1.5 : 2, LIM = 16e6, CAP = touch ? 9e6 : LIM; export const night = () => S.set.paper === 'night';
 export const PAPER = { paper: '#f2ecdf', white: '#ffffff', night: '#121110' };
 export function tint(c) { const g = c.getContext('2d'), { width: w, height: hh } = c, f = (o, s) => { g.globalCompositeOperation = o; g.fillStyle = s; g.fillRect(0, 0, w, hh); }; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); if (night()) { f('difference', '#fff'); f('multiply', '#e6dccb'); f('lighter', '#121110'); } else if (S.set.paper === 'paper') f('multiply', '#f2ecdf'); g.restore(); }
 // Where the open book sits on screen: k is pixels per unit, a page is 20 units tall
 export function frame(A, N = 200) { const W = innerWidth, H = innerHeight, ph = W <= 640, one = S.set.layout === 'one' || (S.set.layout === 'auto' && (W < H * 1.05 || A > 1.25)), top = ph ? 60 : 18, bot = ph ? 74 : 22, PW = 20 * A, e = Math.min(1.25, (.42 + N / 2 * .017) * .5) + .5; return { k: Math.min((W - (ph ? 10 : 40)) / (one ? PW + 1.1 : (PW + e) * 2) * (ph ? 1 : .955), (H - top - bot) / 20.7), ox: 0, oy: (top - bot) / 2, tilt: ph ? .14 : .3, one }; }
+export const crisp = (r, SW, A) => Math.min(1, 8192 / (r[2] * SW), 8192 / (r[3] * SW / A), Math.sqrt(LIM / (r[2] * r[3] * SW * SW / A)));
 export const pages = new Map(); export const free = c => { if (c) c.width = c.height = 0; };
 export function page(n) { let p = pages.get(n); if (!p) pages.set(n, p = { n, W: 0, want: 0, off: new Set() }); return p; }
 export function drop(n) { const p = pages.get(n); if (!p) return; for (const k of ['base', 'hl', 'ink', 'sharp', 'sbase']) free(p[k]); p.tex?.dispose(); p.dt?.dispose(); p.el?.remove(); p.gone = true; pages.delete(n); }

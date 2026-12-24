@@ -1,5 +1,6 @@
 // The shelf: one book out in front, the rest standing behind it in line. Nothing else in the scene.
 // The backdrop is plain CSS under a clear canvas, so it can take its colour from the book and cost nothing.
+import { lite, onFx, sample, relief, shadowSize } from './fx.js';
 import * as T from 'three';
 import { S, shown } from './store.js';
 import { drawCover, drawSpine, clothOf } from './covers.js';
@@ -18,7 +19,7 @@ function weave() {
 
 /* ---- Books ---- */
 export const dims = b => { const a = b.aspect || .707, j = (hash(b.id) % 100) / 100, h = a > 1.1 ? 15 + j : 18.4 + j * 2.8, w = h * a; const k = Math.min(1, (a > 1.1 ? 22 : 16) / w); return { w: w * k, h: h * k, t: clamp(1.25 + (b.pages || 1) * .0088, 1.35, 6) }; };
-const canvasTex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+const canvasTex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = R?.capabilities.getMaxAnisotropy() || 8; return t; };
 let paperTex;
 function edgesTex() { const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d'), r = rng(5); for (let x = 0; x < 64; x++) { const v = 196 + r() * 44 | 0; g.fillStyle = `rgb(${v},${v - 8},${v - 26})`; g.fillRect(x, 0, 1, 8); } const t = canvasTex(c); t.wrapS = T.RepeatWrapping; return t; }
 async function buildBook(it) {
@@ -40,9 +41,9 @@ async function buildBook(it) {
   spine.side = T.DoubleSide; const sm = new T.Mesh(sg, spine); sm.castShadow = true; g.add(sm);
   for (const y of [-1, 1]) { const cs = new T.Shape(); cs.moveTo(-d.w / 2 + .1, -d.t / 2); for (let i = 0; i <= n; i++) { const u = i / n; cs.lineTo(-d.w / 2 - Math.sin(u * Math.PI) ** .7 * bow, (u - .5) * d.t); } cs.lineTo(-d.w / 2 + .1, d.t / 2); const cap = new T.Mesh(new T.ShapeGeometry(cs), new T.MeshStandardMaterial({ color: clothOf(b), roughness: .9, side: T.DoubleSide })); cap.rotation.x = Math.PI / 2; cap.position.y = y * (d.h / 2 - .12); g.add(cap); }
   g.userData.it = it; holder.add(g);
-  const st = canvasTex(drawSpine(b, Math.round(clamp(d.t * 44, 48, 260)), 1024)); spine.map = st; it.tex.push(st); it.mats = [cloth, face, spine, em, rot, pm];
+  const st = canvasTex(drawSpine(b, Math.round(clamp(d.t * 88, 96, 520)), 2048)); spine.map = st; it.tex.push(st); it.mats = [cloth, face, spine, em, rot, pm]; it.mats.forEach(m => relief(m, !lite()));
   let img = null; if (b.cover) { const blob = b.thumb; if (blob) try { img = await createImageBitmap(blob); } catch {} }
-  if (it.g !== g) return; const cw = 640, ct = canvasTex(drawCover(b, cw, Math.round(cw * d.h / d.w), img)); face.map = ct; face.needsUpdate = true; it.tex.push(ct); wake();
+  if (it.g !== g) return; const cw = 1280, ct = canvasTex(drawCover(b, cw, Math.round(cw * d.h / d.w), img)); face.map = ct; face.needsUpdate = true; it.tex.push(ct); wake();
 }
 function dropBook(it) { if (!it.g) return; holder.remove(it.g); it.g.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => m.dispose()); }); it.tex.forEach(t => t.dispose()); it.g = null; }
 
@@ -66,24 +67,25 @@ export const step = d => { const n = items.length; if (n > 1) choose((sel + d + 
 
 /* ---- Set-up and loop ---- */
 export function initShelf(canvas, pick, open) {
-  onpick = pick; R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1.02;
+  onpick = pick; R = new T.WebGLRenderer({ canvas, antialias: !(lite() && devicePixelRatio >= 2), alpha: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1.02;
   scene = new T.Scene(); cam = new T.PerspectiveCamera(24, 1, 1, 400); bump = weave(); bump.repeat.set(9, 12); paperTex = edgesTex(); paperTex.repeat.set(2, 1); scene.environment = studio(R, 0xffffff); scene.environmentIntensity = .34;
-  key = new T.DirectionalLight(0xffffff, 2.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0006; key.shadow.normalBias = .05; const c = key.shadow.camera; c.left = -40; c.right = 40; c.top = 34; c.bottom = -14; c.near = 5; c.far = 130; scene.add(key, key.target); rim = new T.DirectionalLight(0xffffff, 1.500); rim.position.set(34, 22, -26); scene.add(rim);
+  key = new T.DirectionalLight(0xffffff, 2.5); key.castShadow = true; key.shadow.mapSize.set(lite() ? 1024 : 2048, lite() ? 1024 : 2048); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0006; key.shadow.normalBias = .05; const c = key.shadow.camera; c.left = -40; c.right = 40; c.top = 34; c.bottom = -14; c.near = 5; c.far = 130; scene.add(key, key.target); rim = new T.DirectionalLight(0xffffff, 1.500); rim.position.set(34, 22, -26); scene.add(rim);
   floor = new T.Mesh(new T.PlaneGeometry(300, 140), new T.ShadowMaterial({ opacity: .34 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const g = document.createElement('canvas'); g.width = g.height = 128; const q = g.getContext('2d'), rr = q.createRadialGradient(64, 64, 4, 64, 64, 64); rr.addColorStop(0, 'rgba(0,0,0,.62)'); rr.addColorStop(.45, 'rgba(0,0,0,.26)'); rr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = rr; q.fillRect(0, 0, 128, 128); blob = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(g), transparent: true, depthWrite: false, toneMapped: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = .03; scene.add(blob);
   holder = new T.Group(); scene.add(holder); addEventListener('resize', size); size(); setRoom(); gestures(canvas, open);
 }
+onFx(() => { if (!R) return; if (lite()) lookX = lookY = 0; shadowSize(key, lite() ? 1024 : 2048); for (const it of items) it.mats?.forEach(m => relief(m, !lite())); wake(); });
 export function setRoom() { if (!R) return; const day = S.set.room === 'noon'; key.intensity = day ? 2.7 : 2.8; scene.environmentIntensity = day ? .85 : .7; floor.material.opacity = day ? .18 : .32; blob.material.opacity = day ? .45 : 1; key.color.set(day ? 0xffffff : 0xfff4e6); wake(); }
 // The camera is placed so the chosen book lands exactly where the page leaves room for it.
 function size() {
-  W = innerWidth; H = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H, false); cam.aspect = W / H; tall = W < H * .95; const low = H < 560, bookPx = tall ? Math.min(H * .43, W * 1.02) : H * (low ? .66 : .62); U = 21 / bookPx; const cx = tall ? W * .4 : W * .625, base = tall ? H * .555 : H * (low ? .8 : .8), d = H * U / (2 * Math.tan(cam.fov * Math.PI / 360)); aimX = (W / 2 - cx) * U; const y0 = (base - H / 2) * U; cam.userData = { x: aimX, y: y0, d }; cam.updateProjectionMatrix(); key.position.set(14, 58, 60); layout(); near(); wake();
+  W = innerWidth; H = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, 4)); R.setSize(W, H, false); cam.aspect = W / H; tall = W < H * .95; const low = H < 560, bookPx = tall ? Math.min(H * .43, W * 1.02) : H * (low ? .66 : .62); U = 21 / bookPx; const cx = tall ? W * .4 : W * .625, base = tall ? H * .555 : H * (low ? .8 : .8), d = H * U / (2 * Math.tan(cam.fov * Math.PI / 360)); aimX = (W / 2 - cx) * U; const y0 = (base - H / 2) * U; cam.userData = { x: aimX, y: y0, d }; cam.updateProjectionMatrix(); key.position.set(14, 58, 60); layout(); near(); wake();
 }
 export function wake() { if (on && !raf && R) { lastT = performance.now(); raf = requestAnimationFrame(tick); } }
 export function setOn(v) { on = v; if (v) wake(); }
 const spring = (x, v, to, dt, w) => { const e = Math.exp(-w * dt), a = x - to, b = v + w * a; return [to + (a + b * dt) * e, (v - b * w * dt) * e]; };
 let idle = 0;
 function tick(now) {
-  raf = 0; const ms = Math.min(40, now - lastT), dt = ms / 1000; lastT = now; clock += ms; let live = false; const edge = far();
+  raf = 0; const gone = now - lastT, ms = Math.min(40, gone), dt = ms / 1000; lastT = now; clock += ms; let live = false; const edge = far();
   items.forEach((it, i) => {
     const me = i === sel, to = it.out ? -edge : it.tx - (me ? drag : drag * .5), kt = me ? 1 : 0; if (it.late > clock) { live = true; if (it.g) it.g.visible = false; return; }
     if (calm) { it.x = it.out ? it.tx : to; it.k = kt; it.out = false; } else { [it.x, it.vx] = spring(it.x ?? to, it.vx, to, dt, it.out ? 9 : 7.5); it.k += (kt - it.k) * (1 - Math.exp(-dt * (kt ? 6.5 : 9))); } if (it.out && it.x < -edge * .8) { it.out = false; it.x = Math.max(it.tx, 0) + 24; it.vx = 0; it.k = 0; }
@@ -91,7 +93,7 @@ function tick(now) {
     g.position.set(lerp(it.x, opening?.x ?? 0, o), lerp(it.d.h * sc / 2 + hop, opening?.y ?? 0, o), lerp(lerp(-2.4 - it.d.w / 2, 1.500, e), opening?.z ?? 0, o)); g.scale.setScalar(lerp(sc, 1, o)); g.rotation.set(tiltY * e * (1 - o), lerp(Math.PI / 2, face + tiltX, e) * (1 - o), 0); if (me) { blob.position.x = it.x; blob.position.z = 1; blob.scale.set(it.d.w * sc * 1.500, 9, 1); blob.material.visible = e > .3 && o < .2; }
   });
   const k = 1 - Math.exp(-dt * 7); tiltX += (lookX - tiltX) * k; tiltY += (lookY - tiltY) * k; if (Math.abs(tiltX - lookX) + Math.abs(tiltY - lookY) > .0008) live = true;
-  if (opening) { opening.run(now); live = true; floor.material.visible = opening?.e < .5 || !opening; } else floor.material.visible = true; const c = cam.userData; cam.position.set(c.x, c.y + c.d * .075, c.d); cam.lookAt(c.x, c.y, 0); R.render(scene, cam); if (live) idle = 0; if (live || idle++ < 2) { if (on) raf = requestAnimationFrame(tick); } else near();
+  if (opening) { opening.run(now); live = true; floor.material.visible = opening?.e < .5 || !opening; } else floor.material.visible = true; const c = cam.userData; cam.position.set(c.x, c.y + c.d * .075, c.d); cam.lookAt(c.x, c.y, 0); R.render(scene, cam); if (live) { idle = 0; if (!fresh && clock > 5000) sample(gone); } else sample(0, true); if (live || idle++ < 2) { if (on) raf = requestAnimationFrame(tick); } else near();
 }
 // The book leaves the line and turns to face you, closed, exactly where the reader takes it over.
 export function openAnim(back) {
@@ -102,7 +104,7 @@ export function resetOpen() { opening = null; }
 function gestures(cv, open) {
   let p = null, wh = 0, wt = 0; const ray = new T.Raycaster(), at = e => { ray.setFromCamera(new T.Vector2(e.clientX / W * 2 - 1, -(e.clientY / H) * 2 + 1), cam); let o = ray.intersectObjects(holder.children, true)[0]?.object; while (o && !o.userData.it) o = o.parent; return o ? items.indexOf(o.userData.it) : -1; };
   cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); p = { x: e.clientX, y: e.clientY, base: 0 }; });
-  cv.addEventListener('pointermove', e => { if (!p) { if (e.pointerType === 'mouse' && !calm) { lookX = (e.clientX / W - .6) * .2; lookY = (e.clientY / H - .5) * .07; cv.style.cursor = at(e) >= 0 ? 'pointer' : 'default'; wake(); } return; } const dx = p.x - e.clientX; if (Math.abs(dx) > 8) p.moved = true; if (!p.moved) return; const w = dx * U - p.base, s = tall ? 5 : 7; if (Math.abs(w) > s && items.length > 1) { p.base += Math.sign(w) * s; step(Math.sign(w)); drag = 0; } else drag = clamp(w, -s, s) * .42; wake(); });
+  cv.addEventListener('pointermove', e => { if (!p) { if (e.pointerType === 'mouse' && !calm && lite()) cv.style.cursor = at(e) >= 0 ? 'pointer' : 'default'; else if (e.pointerType === 'mouse' && !calm) { lookX = (e.clientX / W - .6) * .2; lookY = (e.clientY / H - .5) * .07; cv.style.cursor = at(e) >= 0 ? 'pointer' : 'default'; wake(); } return; } const dx = p.x - e.clientX; if (Math.abs(dx) > 8) p.moved = true; if (!p.moved) return; const w = dx * U - p.base, s = tall ? 5 : 7; if (Math.abs(w) > s && items.length > 1) { p.base += Math.sign(w) * s; step(Math.sign(w)); drag = 0; } else drag = clamp(w, -s, s) * .42; wake(); });
   cv.addEventListener('pointerleave', () => { lookX = lookY = 0; wake(); }); const up = e => { if (!p) return; const q = p; p = null; drag = 0; wake(); if (q.moved || e.type === 'pointercancel') return; const i = at(e); if (i < 0) return; if (i === sel) open(); else choose(i); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); const n = performance.now(); if (n - wt > 220) wh = 0; wt = n; wh += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(wh) > 60) { step(Math.sign(wh)); wh = 0; } }, { passive: false });
 }
