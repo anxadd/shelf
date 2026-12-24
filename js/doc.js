@@ -1,6 +1,6 @@
 // The open document: its file, page sizes, marks, undo and saving.
 import { clamp, day, toast } from './util.js';
-import { S, get, putMarks, marksOf, saveBook, saveLog } from './store.js';
+import { S, get, putMarks, marksOf, saveBook, saveLog, journal, unjournal } from './store.js';
 import { openPdf } from './pdf.js';
 import { useImages } from './ink.js';
 export const B = { book: null, pdf: null, marks: null, at: 1, tool: 'hand', gen: 0, sizes: [], A: .707, N: 0 };
@@ -21,10 +21,10 @@ export function step(back) { const u = (back ? undo : redo).pop(); if (!u) retur
 export function addImage(d) { for (const k in B.marks.imgs) if (B.marks.imgs[k] === d) return k; const k = 'p' + Date.now().toString(36); B.marks.imgs[k] = d; dirty.add('i'); keep(); return k; }
 export function keep() { clearTimeout(timer); timer = setTimeout(flushMarks, 900); }
 // Pages still to be written. A save that failed keeps them here and tries again, also when the book is closed.
-export async function flushMarks() { clearTimeout(timer); timer = 0; if (!B.book || !dirty.size) return; const d = dirty, b = B.book, m = B.marks; dirty = new Set(); try { await putMarks(b.id, m, d); held.delete(b.id); } catch (e) { console.error(e); if (B.book === b) d.forEach(x => dirty.add(x)); held.set(b.id, m); toast('Could not save your marks. This device may be out of space. Free some room and they are saved with your next mark.'); } }
+export async function flushMarks(tok) { clearTimeout(timer); timer = 0; if (!B.book || !dirty.size) return; const d = dirty, b = B.book, m = B.marks; dirty = new Set(); try { await putMarks(b.id, m, d); held.delete(b.id); unjournal(tok, b.id, new Set([...d].map(n => b.id + '/' + n))); } catch (e) { console.error(e); if (B.book === b) d.forEach(x => dirty.add(x)); held.set(b.id, m); toast('Could not save your marks. This device may be out of space. Free some room and they are saved with your next mark.'); } }
 // Marks that could not be saved stay with the app until it is closed, so reopening the book still shows them
 const held = new Map();
-const away = () => { if (B.book) { flushMarks(); saveBook(B.book); saveLog(); } };
+const away = () => { if (B.book) { flushMarks(dirty.size ? journal(B.book.id, B.marks, dirty) : null); saveBook(B.book); saveLog(); } };
 addEventListener('visibilitychange', () => { if (document.hidden) away(); }); addEventListener('pagehide', away);
 // Time spent, counted only while there is a sign of life
 let alive = 0; for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll']) addEventListener(e, () => alive = performance.now(), { passive: true, capture: true });
