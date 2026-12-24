@@ -64,3 +64,4 @@ body[data-plain] #keys{background:#2b2a28;color:#f6f3ec}
 #panel .chip.still{pointer-events:none;margin-bottom:16px}
 @media(max-width:640px){#scan{right:10px;bottom:auto;top:calc(66px + env(safe-area-inset-top));height:38px}}
 #panel[data-kind=read] #panel-b>div>section{margin-top:20px}#panel[data-kind=read] .chip.still+div{margin-top:0}#panel[data-kind=read] #panel-b>div>p:first-child{margin-top:0}
+#panel-back{width:44px;height:44px;flex:none;margin:0 4px 0 -10px;border-radius:22px;display:grid;place-items:center}#panel-back[hidden]{display:none}#panel-back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#panel-back:hover{background:var(--key)}

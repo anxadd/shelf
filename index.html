@@ -25,6 +25,7 @@
 <link rel="modulepreload" href="js/shelf.js">
 <link rel="modulepreload" href="js/covers.js">
 <link rel="modulepreload" href="js/tint.js">
+<link rel="modulepreload" href="js/nav.js">
 <link rel="modulepreload" href="js/pages.js">
 <link rel="modulepreload" href="js/pdf.js">
 <link rel="modulepreload" href="js/ink.js">
@@ -36,7 +37,7 @@
 <link rel="modulepreload" href="vendor/three.core.min.js">
 <link rel="modulepreload" href="vendor/pdf.min.mjs">
 </head>
-<body data-mode="shelf">
+<body data-mode="shelf" data-at="shelf">
 <script>/* Paint the last book you had in front before anything else has loaded */
 try{const b=JSON.parse(localStorage.getItem('carrel-boot')||'null');if(!b)window.__boot={title:'Bring in your first book',line:'Add a PDF and it stands here as a real one: paper you can turn, write on and tape over.',cta:'Add PDFs',n:2,tint:{}};if(b){for(const k in b.tint)k!='day'&&document.documentElement.style.setProperty('--t-'+k,b.tint[k]);if(b.tint.day)document.documentElement.setAttribute('data-day','');if(b.plain)document.body.setAttribute('data-plain','');window.__boot=b}}catch{}</script>
 
@@ -82,7 +83,7 @@ try{const b=JSON.parse(localStorage.getItem('carrel-boot')||'null');if(!b)window
 </section>
 
 <div id="pick" class="pop" hidden></div>
-<aside id="panel" hidden aria-label="Panel"><header><h2></h2><button id="panel-x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="panel-b"></div></aside>
+<aside id="panel" hidden aria-label="Panel"><header><button id="panel-back" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2></h2><button id="panel-x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="panel-b"></div></aside>
 <section id="bench" hidden aria-label="Pages"></section>
 <section id="recall" hidden aria-label="Recall"></section>
 <div id="tip" role="tooltip" hidden></div>

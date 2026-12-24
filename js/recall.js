@@ -6,9 +6,10 @@ import { stroke, useImages } from './ink.js';
 import { sfx } from './audio.js';
 const GAP = [0, 1, 3, 7, 16, 35];
 export async function dueCards() { const t = day(), out = []; for (const b of S.books) { const m = await marksLite(b.id); for (const [n, p] of Object.entries(m.pages)) for (const c of p.t || []) if (c.due <= t) out.push({ b, n: +n, c }); } return out; }
+let shut = null; export const shutRecall = () => shut?.();
 export async function recall(openAt, done) {
   const box = $('#recall'); let q = (await dueCards()).sort((a, b) => a.c.due.localeCompare(b.c.due) || a.b.id.localeCompare(b.b.id) || a.n - b.n), known = 0, seen = 0, pdf = null, pid = null, key = null; const total = q.length; box.hidden = false;
-  const close = () => { box.hidden = true; pdf?.destroy(); removeEventListener('keydown', keys, true); done(); }, keys = e => { e.stopPropagation(); if (e.key === 'Escape') close(); else if (key) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); key('flip'); } if (e.key === '1') key(0); if (e.key === '2') key(1); } }; addEventListener('keydown', keys, true);
+  const close = () => { box.hidden = true; pdf?.destroy(); removeEventListener('keydown', keys, true); done(); }, keys = e => { e.stopPropagation(); if (e.key === 'Escape') close(); else if (key) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); key('flip'); } if (e.key === '1') key(0); if (e.key === '2') key(1); } }; addEventListener('keydown', keys, true); shut = close;
   const head = t => h('header', {}, h('div', {}, t), h('button', { 'aria-label': 'Close recall', html: icon('<path d="M6 6l12 12M18 6L6 18"/>'), onclick: close }));
   const end = () => { key = null; box.replaceChildren(head(''), h('div', { id: 'card' }, h('div', { className: 'done' }, h('b', {}, total ? `${known} of ${total}` : 'Nothing due'), h('p', {}, total ? (known === total ? 'All known. They come back when you are about to forget them.' : 'known first time. The missed ones went round again.') : 'Open a book, take the tape from the rack and cover an answer. It turns up here.'))), h('div', { className: 'btns' }, h('button', { className: 'btn go', onclick: close }, 'Back to the shelf'))); };
   const next = async () => {
