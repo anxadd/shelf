@@ -123,6 +123,8 @@ function signOptions(o, t) {
 
 /* ---- Text boxes ---- */
 let ed = null; function endText() { if (!ed) return; const e = ed; ed = null; const v = e.el.value.replace(/\s+$/, ''); e.el.remove(); if (e.old) { if (v === e.old.x) return V?.marksChanged(e.n); change(e.n, m => { const i = m.s.indexOf(e.hide), o = { ...e.old, x: v }; v ? m.s.splice(i, 1, o) : m.s.splice(i, 1); }); } else if (v) add(e.n, { t: 'text', x: v, q: e.q, b: e.b, f: e.f, c: e.c }); }
+// Leaving the app with a box still open keeps what was typed. These run before the marks are saved on the way out.
+for (const [t, e] of [[document, 'visibilitychange'], [window, 'pagehide']]) t.addEventListener(e, () => { if (document.hidden || e === 'pagehide') endText(); }, true);
 function startText(n, x, y, old) {
   endText(); const T = old || { t: 'text', q: [x, y - tools.text.f * B.A * .6], b: Math.max(.12, Math.min(.5, .97 - x)), f: tools.text.f, c: tools.text.c }, [px, py] = V.proj(n, ...T.q), w = V.leafPx(n), el = h('textarea', { id: 'typing', value: old?.x || '', rows: 1, 'aria-label': 'Text', spellcheck: false, style: `left:${px}px;top:${py}px;width:${T.b * w + 6}px;font:${T.f * w}px ${FONT};line-height:${LINE};color:${inkCol(T.c, night())}` }); $('#reader').append(el); const grow = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }; el.oninput = grow; el.onblur = endText; el.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') endText(); }; ed = { el, n, old, hide: old, q: T.q, b: T.b, f: T.f, c: T.c }; el.focus(); grow();
 }
