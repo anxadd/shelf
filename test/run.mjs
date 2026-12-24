@@ -145,6 +145,11 @@ test('a scan printed in Bangla is read in Bangla', async p => {
     const w = (await k.store.scanOf(b.id, 1)) || [], got = new Set(w.map(x => x[0])); return [w.length, line.split(' ').filter(x => got.has(x.normalize('NFC'))).length]; });
   ok(r[0] >= 20, 'words read: ' + r[0]); ok(r[1] >= 4, 'Bangla words read right: ' + r[1] + ' of 6');
 });
+test('a photo of a sheet is cleaned up like a scan', async p => {
+  const r = await p.evaluate(async () => { const W = await import(new URL('js/work.js', location.href).href), c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 1600, 1200); gr.addColorStop(0, '#e9d9b0'); gr.addColorStop(.6, '#b8a278'); gr.addColorStop(1, '#5e5038'); g.fillStyle = gr; g.fillRect(0, 0, 1600, 1200); g.fillStyle = '#2a2622'; g.font = '40px serif'; for (let i = 0; i < 14; i++) g.fillText('Ohm: the current through a conductor is proportional', 80, 100 + i * 75);
+    const at = (x, y) => c.getContext('2d').getImageData(x, y, 1, 1).data[0], before = [at(60, 60), at(1560, 1160)]; W.cleanPage(c); const ink = (() => { const d = c.getContext('2d').getImageData(80, 70, 900, 40).data; let m = 255; for (let i = 0; i < d.length; i += 4) m = Math.min(m, d[i]); return m; })(); return [before, at(60, 60), at(1560, 1160), ink]; });
+  ok(r[0][1] < 110, 'the made-up photo has a dark corner: ' + r[0]); ok(r[1] > 240 && r[2] > 230, 'paper is white everywhere after: ' + r.slice(1, 3)); ok(r[3] < 60, 'ink stays dark: ' + r[3]);
+});
 test('the trim sheet fits a phone held sideways', async p => {
   await p.setViewportSize({ width: 844, height: 390 }); await p.evaluate(async W => { const k = await window.kit, b = await k.printed('Side', W); (await import(new URL('js/home.js', location.href).href)).refresh(b.id); }, WORDS); await p.waitForTimeout(900); await p.evaluate(() => document.querySelector('[data-k=tools]').click()); await p.click('#panel .tile:has-text("Trim margins")'); await p.waitForSelector('.cropper canvas'); const r = await p.evaluate(() => { const c = document.querySelector('.cropper').getBoundingClientRect(); return [c.width > 90, c.height > 120]; }); is(r, [true, true], 'the page to trim can be seen');
 });
