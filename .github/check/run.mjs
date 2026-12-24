@@ -67,6 +67,8 @@ const scribble = async (p, fx = .2, fy = .55) => { const [x, y] = await p.evalua
   const o = await overflow(p); check(!o.length, 'narrow phone: tool bar fits ' + o.join(', ')); await p.goBack(); await onShelf(p);
   await p.context().close();
 }
+// ---- Tap sweep: every control tapped once on a phone, nothing else may happen ----
+await (await import('./taps.mjs')).default(b, srv.url);
 await b.close();
 srv.stop();
 done();
