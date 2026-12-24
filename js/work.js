@@ -33,6 +33,16 @@ export async function written(b, say) {
     pages[n] = { m: inv, ops, notes: q.n.map(t => { const [x, y] = v.convertToPdfPoint(X(t.x), Y(t.y)); return { x, y, t: t.text }; }) };
   } } finally { pdf.destroy(); } const src = await bytesOf(b); return pdfBlob((await run('write', { src: [src], pages }, say, [src])).bytes);
 }
+/* A photo of a printed sheet made to look scanned: the paper evened out to white, shadows and the lamp's tint taken away, the ink kept dark */
+export function cleanPage(c) {
+  const W = c.width, H = c.height, g = c.getContext('2d', { willReadFrequently: true }), k = Math.max(8, Math.round(Math.max(W, H) / 60)), sw = Math.max(1, Math.round(W / k)), sh = Math.max(1, Math.round(H / k)), s = h('canvas', { width: sw, height: sh }), q = s.getContext('2d', { willReadFrequently: true });
+  q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, sw, sh); const sd = q.getImageData(0, 0, sw, sh), b = sd.data, lum = new Float32Array(sw * sh); for (let i = 0; i < lum.length; i++) lum[i] = b[i * 4] * .3 + b[i * 4 + 1] * .59 + b[i * 4 + 2] * .11;
+  // the paper is the brightest thing nearby, so each cell takes the brightest of its neighbours, which drops the ink out of it
+  const bg = new Float32Array(lum.length); for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { let m = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const u = Math.min(sw - 1, Math.max(0, x + i)), v = Math.min(sh - 1, Math.max(0, y + j)); m = Math.max(m, lum[v * sw + u]); } bg[y * sw + x] = Math.max(24, m); }
+  for (let i = 0; i < bg.length; i++) b[i * 4] = b[i * 4 + 1] = b[i * 4 + 2] = Math.min(255, bg[i]); q.putImageData(sd, 0, 0); const big = h('canvas', { width: W, height: H }), bq = big.getContext('2d', { willReadFrequently: true }); bq.imageSmoothingQuality = 'high'; bq.drawImage(s, 0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H), d = id.data, p = bq.getImageData(0, 0, W, H).data; for (let i = 0; i < d.length; i += 4) { const v = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / p[i], t = Math.min(1, Math.max(0, (v - .5) / .38)), o = 255 * t * t * (3 - 2 * t); d[i] = d[i + 1] = d[i + 2] = o; } g.putImageData(id, 0, 0); free(s); free(big); return c;
+}
+const free = c => { c.width = c.height = 0; };
 /* Pages as pictures, and a plain zip to hold them */
 export async function shot(pdf, n, W, type = 'image/png', q) { const p = await pdf.getPage(n), v = p.getViewport({ scale: 1 }), c = h('canvas', { width: W, height: Math.round(W * v.height / v.width) }); await draw(p, fit(p, W, c.height), c); const b = await new Promise(r => c.toBlob(r, type, q)); c.width = 0; p.cleanup(); return { blob: b, w: v.width, h: v.height }; }
 const CRC = new Uint32Array(256).map((_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? 0xedb88320 ^ (i >>> 1) : i >>> 1; return i; });
