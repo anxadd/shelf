@@ -90,8 +90,8 @@ try{const b=JSON.parse(localStorage.getItem('carrel-boot')||'null');if(!b)window
 <div id="hint" class="pill" hidden></div>
 <button id="scan" class="pill" hidden><i></i><span></span></button>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<div id="drop" hidden><p>Drop PDFs to shelve them</p></div>
-<input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+<div id="drop" hidden><p>Drop PDFs or text files to shelve them</p></div>
+<input type="file" id="file" accept="application/pdf,.pdf,.txt,.md,.markdown,text/plain,text/markdown" multiple hidden>
 <input type="file" id="folder" webkitdirectory multiple hidden>
 <input type="file" id="restore" accept=".carrel" hidden>
 <script>{const b=window.__boot;if(b&&!b.plain){const t=document.getElementById('p-title'),s=document.createElement('span');s.textContent=b.title;t.append(s);t.style.setProperty('--n',b.n);{const l=document.createElement('span');l.textContent=b.line;document.getElementById('p-line').append(l)}document.getElementById('p-open').textContent=b.cta;document.getElementById('p-track').hidden=!b.pct;document.querySelector('#p-track i').style.width=(b.pct||0)+'%';document.getElementById('p-nav').hidden=!b.count;document.getElementById('p-count').textContent=b.count||'';if(b.exam){const e=document.createElement('b');e.textContent=b.exam;document.getElementById('p-line').append(e)}document.body.classList.add('ready')}}</script>

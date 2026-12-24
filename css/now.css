@@ -66,3 +66,11 @@ body[data-plain] #keys{background:#2b2a28;color:#f6f3ec}
 #panel[data-kind=read] #panel-b>div>section{margin-top:20px}#panel[data-kind=read] .chip.still+div{margin-top:0}#panel[data-kind=read] #panel-b>div>p:first-child{margin-top:0}
 #panel-back{width:44px;height:44px;flex:none;margin:0 4px 0 -10px;border-radius:22px;display:grid;place-items:center}#panel-back[hidden]{display:none}#panel-back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#panel-back:hover{background:var(--key)}
 #panel-back{margin-right:12px}#bench .dlg h2{line-height:1.2;padding-bottom:4px;overflow:visible}
+
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.three .tile.big{min-height:120px}
+#paste-t{width:100%;min-height:220px;resize:vertical;font:400 16px/1.5 Barlow}
+.setter{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:start}.setter .form{display:grid;gap:20px}.setter .line{margin:0}
+.proof{aspect-ratio:420/594;background:#f3e8d2;border-radius:3px 6px 6px 3px;box-shadow:0 1px 0 #0002,0 14px 30px -12px #0006,inset 14px 0 18px -14px #0004;overflow:hidden;position:relative}.proof canvas{display:block;width:100%;height:100%;transition:opacity .2s}.proof.busy canvas{opacity:.45}.proof::after{content:"";position:absolute;inset:0;box-shadow:inset 16px 0 20px -14px #3a220855;pointer-events:none}
+.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.faces button{display:grid;gap:6px;justify-items:center;font-size:14px}.faces i{display:grid;place-items:center;width:100%;height:68px;border-radius:14px;background:var(--key);font-style:normal;font-size:30px;line-height:1}.faces [aria-pressed=true]{font-weight:600}.faces [aria-pressed=true] i{background:#1b1815;color:#faf8f4}
+@media(max-width:640px){.setter{grid-template-columns:1fr}.proof{width:min(62vw,250px);margin:0 auto}.faces i{height:60px}}
+.three .tile.big{grid-auto-flow:row!important;grid-template-columns:none!important;white-space:nowrap;font-size:15px}

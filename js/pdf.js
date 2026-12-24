@@ -40,16 +40,17 @@ export async function words(page, aspect, id) {
       out.push({ t: r[0], x: (m[4] + a * w) / W, y: (m[5] - fs * .82) / H, w: (b - a) * w / W, h: fs * 1.080 / H });
     }
   }
-  if (id && bare(out.map(o => o.t).join(' '))) { const s = await scanOf(id, page.pageNumber); if (s?.length) return s.map(([t, a, b, c, d]) => { const [x0, y0] = v.convertToViewportPoint(a, b), [x1, y1] = v.convertToViewportPoint(c, d); return { t, x: Math.min(x0, x1) / W, y: Math.min(y0, y1) / H, w: Math.abs(x1 - x0) / W, h: Math.abs(y1 - y0) / H }; }); }
+  if (id) { const s = await scanOf(id, page.pageNumber); if (s?.length) return s.map(([t, a, b, c, d, j, half]) => { const [x0, y0] = v.convertToViewportPoint(a, b), [x1, y1] = v.convertToViewportPoint(c, d); return { t, x: Math.min(x0, x1) / W, y: Math.min(y0, y1) / H, w: Math.abs(x1 - x0) / W, h: Math.abs(y1 - y0) / H, j, half }; }); }
   return out;
 }
 // Scanning apps stamp a line of their own on each page, so a page needs more than that to count as having text
+export const textOf = w => w.map((x, i) => !x[6] ? x[0] : x[6] === 1 ? x[5] : w[i - 1]?.[6] === 1 || !i ? '' : x[0]).filter(Boolean).join(' ');
 export const bare = t => t.replace(/\s+/g, '').length < 40;
-let line = Promise.resolve(); export const retext = (id, n, w) => line = line.then(async () => { const t = await get('text', id); if (!t) return; t.pages[n - 1] = w.map(x => x[0]).join(' '); await put('text', id, t); }).catch(() => {});
+let line = Promise.resolve(); export const retext = (id, n, w) => line = line.then(async () => { const t = await get('text', id); if (!t) return; t.pages[n - 1] = textOf(w); await put('text', id, t); }).catch(() => {});
 export async function bookText(id, pdf, alive = () => true) {
   let t = await get('text', id); if (t) return t.pages; const pages = [];
   for (let i = 1; i <= pdf.numPages; i++) { if (!alive()) return null; const p = await pdf.getPage(i), c = await p.getTextContent(); pages.push(c.items.map(x => x.str + (x.hasEOL ? ' ' : '')).join('').replace(/\s+/g, ' ')); if (i % 12 === 0) { p.cleanup(); await new Promise(r => setTimeout(r, 4)); } }
-  const low = pages.flatMap((p, i) => bare(p) ? [i + 1] : []), have = new Set(low.length ? await scanned(id) : []); for (const n of low) if (have.has(n)) pages[n - 1] = (await scanOf(id, n) || []).map(x => x[0]).join(' ') || pages[n - 1];
+  const low = pages.flatMap((p, i) => bare(p) ? [i + 1] : []), have = await scanned(id); for (const n of have) if (n <= pages.length) pages[n - 1] = textOf(await scanOf(id, n) || []) || pages[n - 1];
   await put('text', id, { id, pages, bare: low }); return pages;
 }
 export async function outline(pdf) {

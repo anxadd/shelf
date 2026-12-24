@@ -220,3 +220,6 @@ export function wearCover(canvas) { const t = srgb(new T.CanvasTexture(canvas));
 // Done quietly while the shelf is idle, so opening a book does not wait for it
 export function prewarm(canvas) { if (R) return; init(canvas, { move() {}, rest() {} }); paperStuff(); PW = PH * .7; THICK = 1; SN = 10; const m = [pageMat(false), pageMat(true), new T.MeshStandardMaterial({ map: M.edges, bumpMap: M.edges, side: T.DoubleSide }), new T.MeshStandardMaterial({ map: M.leatherC, bumpMap: M.leather })].map(x => { const q = new T.Mesh(grid(1, 1), x); q.receiveShadow = q.castShadow = true; scene.add(q); return q; }); lampG = lampBase(studio(R, 0xffe2b0)); scene.add(lampG); (R.compileAsync ? R.compileAsync(scene, cam) : Promise.resolve(R.compile(scene, cam))).catch(() => {}).then(() => { for (const q of m) { scene.remove(q); q.geometry.dispose(); } }); }
 export const stats = () => ({ sheets: sheets.length, calls: R?.info.render.calls, tex: R?.info.memory.textures, geo: R?.info.memory.geometries });
+
+// What the light does to white paper just now, for the reading glass
+export const glow = () => { const c = sun.color, f = fill.color, k = LIT[S.set.room][2]; return { c: [0, 1, 2].map(i => Math.min(1.08, ([c.r, c.g, c.b][i] * (1 - k) + [f.r, f.g, f.b][i] * k) * 1.02) ** .4545), side: 1 }; };

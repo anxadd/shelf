@@ -45,6 +45,7 @@ export async function dropMarks(id) { for (const [k] of await span(id)) await de
 // Words read off scanned pages: one record per page, [word, x0, y0, x1, y1] in the PDF's own units
 export const putScan = (id, n, w) => put('text', `${id}/${n}`, w); export const scanOf = (id, n) => get('text', `${id}/${n}`);
 export const scanned = async id => (db ? await run('text', 'readonly', o => o.getAllKeys(IDBKeyRange.bound(id + '/', id + '/\uffff'))) : [...mem.text.keys()].filter(k => k.startsWith(id + '/'))).map(k => +k.slice(id.length + 1));
+export const putScans = (id, o) => db ? new Promise((ok, no) => { const t = db.transaction('text', 'readwrite'), s = t.objectStore('text'); for (const n in o) s.put(o[n], `${id}/${n}`); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); }) : Promise.all(Object.keys(o).map(n => putScan(id, n, o[n])));
 export async function dropScan(id) { for (const n of await scanned(id)) await del('text', `${id}/${n}`); }
 export async function allScan(id) { const o = {}; for (const n of await scanned(id)) o[n] = await scanOf(id, n); return o; }
 export const shelves = () => [...new Set(S.books.map(b => b.shelf).filter(Boolean))].sort((a, b) => a.localeCompare(b));

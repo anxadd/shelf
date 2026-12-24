@@ -33,6 +33,12 @@
    "accept": {
     "application/pdf": [
      ".pdf"
+    ],
+    "text/plain": [
+     ".txt"
+    ],
+    "text/markdown": [
+     ".md"
     ]
    }
   }
@@ -50,7 +56,11 @@
      "name": "pdf",
      "accept": [
       "application/pdf",
-      ".pdf"
+      ".pdf",
+      "text/plain",
+      ".txt",
+      "text/markdown",
+      ".md"
      ]
     }
    ]

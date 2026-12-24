@@ -1,6 +1,6 @@
 // Shelving PDFs, blank notebooks, exports and backup.
 import { h, uid, toast, save, plural, day } from './util.js';
-import { S, get, put, del, saveBook, saveSet, saveLog, allScan, marksOf, putMarks, dropMarks } from './store.js';
+import { S, get, put, del, saveBook, saveSet, saveLog, allScan, putScans, marksOf, putMarks, dropMarks } from './store.js';
 import { openPdf, draw, fit, bookText } from './pdf.js';
 import { judge, CLOTH } from './covers.js';
 let after = () => {}; export const onBooks = f => after = f;
@@ -14,13 +14,16 @@ export async function addPdf(blob, name, extra = {}) {
   } finally { pdf.destroy(); }
 }
 export async function shelve(files, asShelf) {
-  const l = [...files].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'); if (!l.length) { toast('No PDFs in there'); return; } let ok = 0, dup = 0, same, bad = [], last; const locked = [];
+  const l = [...files].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'), plain = asShelf ? [] : [...files].filter(f => isText(f)); if (plain.length) { askType(plain); if (!l.length) return; } if (!l.length) { toast('No PDFs or text files in there'); return; } let ok = 0, dup = 0, same, bad = [], last; const locked = [];
   for (const [i, f] of l.entries()) {
     same = S.books.find(b => b.name === f.name && b.size === f.size) || same; if (S.books.some(b => b.name === f.name && b.size === f.size)) { dup++; continue; } toast(l.length > 1 ? `Shelving ${i + 1} of ${l.length}` : 'Shelving…');
     const parts = (f.webkitRelativePath || '').split('/'); try { last = await addPdf(f, f.name, { shelf: asShelf && parts.length > 1 ? parts.at(-2) : S.set.shelf }); ok++; } catch (e) { if (e?.name === 'PasswordException') { locked.push(f); continue; } bad.push(e?.name === 'QuotaExceededError' ? 'This device is out of space' : `${f.name} could not be read`); }
   }
   if (last) S.set.shelf && asShelf && (S.set.shelf = ''); after(last?.id, l.length === 1 && ok === 1); if (locked.length) { askKey(locked); if (!ok && !bad.length) return; } toast(bad[0] ? bad[0] + (bad.length > 1 ? `, and ${bad.length - 1} more` : '') : ok ? plural(ok, 'book') + ' shelved' : dup ? 'Already on the shelf' : 'Nothing to add'); index(); return last || same;
 }
+const isText = f => /\.(txt|text|md|markdown)$/i.test(f.name) || f.type === 'text/plain' || f.type === 'text/markdown'; let askType = () => {}; export const onText = f => askType = f;
+// A set book goes on the shelf as a PDF, with every word's place kept so search and selecting are exact
+export async function addSet(r, d) { const b = await addPdf(new Blob([r.bytes], { type: 'application/pdf' }), d.title + '.pdf', { title: d.title, author: d.author, cover: false, cloth: null, shelf: S.set.shelf, set: 1 }); await putScans(b.id, r.words); after(b.id); index(); return b; }
 // Reads books for search, one at a time, and only while nothing is open
 let askKey = () => {}; export const onLocked = f => askKey = f;
 let idx = false; const quiet = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : setTimeout(r, 400));

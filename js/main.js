@@ -1,9 +1,9 @@
 import { $, $$, h, toast, plural } from './util.js';
 import { S, openStore, loadState, saveBook, saveSet, saveLog, durable } from './store.js';
 import { setup, start, refresh, choose, step, current, setRoom, setOn, openAnim, resetOpen, wake } from './home.js';
-import { B, prepare, show, shut, turn, go, goBack, initReader, setTool, layout, flag, undoIt, zoomKey, setHits, clearSel, theme, warm, wantsFlow, isFlow, switchView, scrollKey, seek, lampDoes, askScan } from './reader.js';
+import { B, prepare, show, shut, turn, go, goBack, initReader, setTool, layout, flag, undoIt, zoomKey, setHits, clearSel, theme, warm, wantsFlow, isFlow, switchView, scrollKey, seek, lampDoes, askScan, holding } from './reader.js';
 import { escape as benchEscape, depth as benchDepth } from './bench.js';
-import { onBooks, onLocked, shelve, unsaved, backup, restore, makeManual, addNotebook, index } from './books.js';
+import { onBooks, onLocked, onText, shelve, unsaved, backup, restore, makeManual, addNotebook, index } from './books.js';
 import * as P from './panels.js';
 import { recall, dueCards, shutRecall } from './recall.js';
 import { sfx } from './audio.js';
@@ -55,7 +55,7 @@ $('#file').onchange = e => { const f = [...e.target.files]; e.target.value = '';
 let over = 0; addEventListener('dragover', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); $('#drop').hidden = false; clearTimeout(over); over = setTimeout(() => $('#drop').hidden = true, 250); }); addEventListener('drop', async e => { e.preventDefault(); $('#drop').hidden = true; const f = [...e.dataTransfer.files]; if (B.book) await close(); shelve(f); });
 
 addEventListener('keydown', e => {
-  const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'checkbox' && t.type !== 'range', k = e.key; if (k === 'Escape') { if (P.backPanel() || benchEscape()) return; for (const q of ['#inkopts', '#box', '#seek']) if (!$(q).hidden) { $(q).hidden = true; return; } if (B.book && B.tool !== 'hand') return setTool('hand'); if (!$('#pick').hidden) return clearSel(); if (!$('#found').hidden) return setHits(''); if (B.book) leave(); return; } if (typing || !$('#recall').hidden || !$('#bench').hidden) return;
+  const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'checkbox' && t.type !== 'range', k = e.key; if (k === 'Escape') { if (P.backPanel() || benchEscape()) return; for (const q of ['#inkopts', '#box', '#seek']) if (!$(q).hidden) { $(q).hidden = true; return; } if (B.book && holding()) return setTool('glass'); if (B.book && B.tool !== 'hand') return setTool('hand'); if (!$('#pick').hidden) return clearSel(); if (!$('#found').hidden) return setHits(''); if (B.book) leave(); return; } if (typing || !$('#recall').hidden || !$('#bench').hidden) return;
   const c = k.toLowerCase(); if (e.metaKey || e.ctrlKey) { if (c === 'z' && B.book) { e.preventDefault(); undoIt(!e.shiftKey); } if (c === 'p' && !window.claude) { e.preventDefault(); P.print(B.book || current()); } if (c === 'f') { e.preventDefault(); B.book ? P.findPanel() : P.libraryPanel(); } return; } if (e.altKey) return;
   if (k === '/') { e.preventDefault(); return B.book ? P.findPanel() : P.libraryPanel(); }
   if (k === '?') return P.roomPanel(true);
@@ -74,7 +74,7 @@ export function hint(k, text, ms = 7000) { const s = S.set.seen ||= {}; if (s[k]
 async function take(files) { if (B.book) await close(); const b = await shelve(files); if (b && files.length === 1) { select(b.id); await new Promise(r => setTimeout(r, 420)); open(); } }
 async function inbox() {
   window.launchQueue?.setConsumer(async p => { if (p.files?.length) take(await Promise.all(p.files.map(f => f.getFile()))); });
-  if (!location.search.includes('in=')) return false; history.replaceState(null, '', './'); try { const c = await caches.open('inbox'), f = []; for (const k of await c.keys()) { const r = await c.match(k); f.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name')), { type: 'application/pdf' })); await c.delete(k); } if (f.length) take(f); return f.length > 0; } catch { return false; }
+  if (!location.search.includes('in=')) return false; history.replaceState(null, '', './'); try { const c = await caches.open('inbox'), f = []; for (const k of await c.keys()) { const r = await c.match(k); f.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name')), { type: r.headers.get('x-type') || 'application/pdf' })); await c.delete(k); } if (f.length) take(f); return f.length > 0; } catch { return false; }
 }
 function nudge() { if (!unsaved() || Date.now() - (S.set.nudged || 0) < 7 * 864e5) return; S.set.nudged = Date.now(); saveSet(); setTimeout(() => B.book || toast('Your shelf has no recent backup', 'Back up', backup), 4500); }
 // Kept on the device for offline use. A new version waits until it is asked for, so nothing changes under an open book.
@@ -85,8 +85,8 @@ async function offline() {
 
 (async () => {
   await Promise.all([openStore().then(loadState), ...['600 40px "Barlow Condensed"', '500 40px "Barlow Condensed"', '600 40px "Libre Caslon Condensed"', '500 40px "Libre Caslon Condensed"', '500 20px Barlow', '600 20px Barlow'].map(f => document.fonts.load(f).catch(() => {}))]);
-  document.documentElement.dataset.room = S.set.room; initReader(P.findPanel, P.notePanel); askScan(P.scanPanel); onSlow(() => toast('Page turns were slow here, so effects are now light. Text stays sharp', 'Undo', () => setFx('full'))); onBooks((id, single) => { if (id) S.set.toured = 1; refresh(id); due(); if (single && S.set.plain) open(); }); onLocked(P.lockedPanel); setup({ pick: plate, open: () => open(), details: P.detailsPanel }); modes();
-  const POPS = ['#pick', '#inkopts', '#box', '#seek'], up = () => POPS.filter(q => !$(q).hidden); initNav([{ count: P.panelDepth, back: P.backPanel }, { count: benchDepth, back: benchEscape }, { count: () => +!$('#recall').hidden, back: shutRecall }, { count: () => document.body.dataset.at === 'book' && up().length ? 1 : 0, back: () => { clearSel(); up().forEach(q => $(q).hidden = true); } }, { count: () => +(document.body.dataset.at === 'book'), back: leave }], ['body', '#panel', '#bench', '#recall', ...POPS]);
+  document.documentElement.dataset.room = S.set.room; initReader(P.findPanel, P.notePanel); askScan(P.scanPanel); onSlow(() => toast('Page turns were slow here, so effects are now light. Text stays sharp', 'Undo', () => setFx('full'))); onBooks((id, single) => { if (id) S.set.toured = 1; refresh(id); due(); if (single && S.set.plain) open(); }); onLocked(P.lockedPanel); onText(P.textPanel); setup({ pick: plate, open: () => open(), details: P.detailsPanel }); modes();
+  const POPS = ['#pick', '#inkopts', '#box', '#seek'], up = () => POPS.filter(q => !$(q).hidden); initNav([{ count: P.panelDepth, back: P.backPanel }, { count: benchDepth, back: benchEscape }, { count: () => +!$('#recall').hidden, back: shutRecall }, { count: () => document.body.dataset.at === 'book' && up().length ? 1 : 0, back: () => { clearSel(); up().forEach(q => $(q).hidden = true); } }, { count: () => +(document.body.dataset.at === 'book' && holding()), back: () => setTool('glass') }, { count: () => +(document.body.dataset.at === 'book'), back: leave }], ['body', '#panel', '#bench', '#recall', '#glass', ...POPS]);
   if (!await start()) toast('3D is switched off in this browser, so this is the normal view'); modes();
   const first = !S.set.started && !S.books.length; if (first) { plate(null); try { await makeManual(); S.set.started = 1; saveSet(); } catch (e) { console.error(e); } } refresh();
   if (first) (async () => { try { await addNotebook('Lecture notes', 'lines', true); await addNotebook('Rough work', 'grid', true); refresh(current()?.id); } catch (e) { console.error(e); } })();

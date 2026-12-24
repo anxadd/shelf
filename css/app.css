@@ -57,8 +57,7 @@ body[data-mode=reader] #shelf{visibility:hidden}body[data-mode=reader] #mode{dis
 .pin svg{width:16px;height:16px}
 #turn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #reader.opening :is(#top,#foot){opacity:0;pointer-events:none}#top,#foot{transition:transform .25s,opacity .3s}
-#glass{position:absolute;z-index:4;width:230px;height:230px;margin:-115px;border-radius:50%;overflow:hidden;pointer-events:none;border:7px solid #2a2725;box-shadow:0 0 0 1px #6d665e,0 14px 34px #000a;background:#fff}
-#glass canvas{width:100%;height:100%;display:block}
+#glass{position:absolute;left:0;top:0;z-index:4;width:var(--d);height:var(--d);margin:calc(var(--d)/-2);pointer-events:none;will-change:transform}#glass[hidden]{display:none}#glass canvas{width:100%;height:100%;display:block}
 #book.first .board{left:calc(50% - 5px)}#book.last .board{right:calc(50% - 5px)}
 /* The tool rack: a tool in use slides out of its slot */
 #foot{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(5px + env(safe-area-inset-bottom));height:50px;padding:0 8px;border-radius:25px;gap:2px;max-width:calc(100vw - 8px)}
