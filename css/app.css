@@ -9,8 +9,8 @@
 /* Rooms set the first block; everything else is drawn from it. */
 :root{color-scheme:dark;--wall:#1c1b1a;--pool:#5a4a3a;--deck:#151414;--key:#262422;--key2:#1c1a19;--line:#3a3633;--ink:#ebe5d8;--dim:#a49c90;--hot:#f2661b;--hotink:#1a0d05;--sel:#322e2a}
 :root[data-room=rain]{--wall:#141a20;--pool:#2f4353;--deck:#10151a;--key:#1f272e;--key2:#161c22;--line:#33404a;--ink:#e2e8ea;--dim:#93a1aa;--sel:#293540}
-:root[data-room=red]{--wall:#1a0a08;--pool:#5c160e;--deck:#140706;--key:#2b110e;--key2:#1e0b09;--line:#4a1d18;--hot:#ff8a48;--ink:#f6ddd2;--dim:#c08d80;--sel:#40180f}
-:root[data-room=noon]{color-scheme:light;--wall:#c9c5bd;--pool:#efece5;--deck:#b9b4ab;--key:#dedad2;--key2:#cbc6bd;--line:#a49e94;--ink:#1d1b19;--dim:#57524b;--hot:#c8460a;--hotink:#fff;--sel:#c2bcb1}
+:root[data-room=fire]{--wall:#1a0a08;--pool:#5c160e;--deck:#140706;--key:#2b110e;--key2:#1e0b09;--line:#4a1d18;--hot:#ff8a48;--ink:#f6ddd2;--dim:#c08d80;--sel:#40180f}
+:root[data-room=window]{color-scheme:light;--wall:#c9c5bd;--pool:#efece5;--deck:#b9b4ab;--key:#dedad2;--key2:#cbc6bd;--line:#a49e94;--ink:#1d1b19;--dim:#57524b;--hot:#c8460a;--hotink:#fff;--sel:#c2bcb1}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--wall);color:var(--ink);font:500 16px/1.45 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none}

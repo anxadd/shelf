@@ -7,9 +7,9 @@ import { drawCover, drawSpine, clothOf } from './covers.js';
 import { clamp, lerp, hash, rng, calm } from './util.js';
 import { sfx } from './audio.js';
 import { frame } from './pages.js';
-import { studio } from './matter.js';
+import { studio, pebble } from './matter.js';
 
-let R, scene, cam, key, rim, floor, blob, W = 1, H = 1, on = true, raf = 0, tall = false, items = [], sel = 0, list = [], bump, holder, opening = null, lastT = 0, onpick = () => {}, U = .05, aimX = 0, tiltX = 0, tiltY = 0, lookX = 0, lookY = 0, drag = 0, fresh = true, clock = 0;
+let R, scene, cam, key, rim, floor, blob, W = 1, H = 1, on = true, raf = 0, tall = false, items = [], sel = 0, list = [], weft, hide, holder, opening = null, lastT = 0, onpick = () => {}, U = .05, aimX = 0, tiltX = 0, tiltY = 0, lookX = 0, lookY = 0, drag = 0, fresh = true, clock = 0;
 export const current = () => list[sel];
 function weave() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = rng(3), d = g.createImageData(128, 128);
@@ -22,11 +22,12 @@ export const dims = b => { const a = b.aspect || .707, j = (hash(b.id) % 100) / 
 const canvasTex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = R?.capabilities.getMaxAnisotropy() || 8; return t; };
 let paperTex;
 function edgesTex() { const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d'), r = rng(5); for (let x = 0; x < 64; x++) { const v = 196 + r() * 44 | 0; g.fillStyle = `rgb(${v},${v - 8},${v - 26})`; g.fillRect(x, 0, 1, 8); } const t = canvasTex(c); t.wrapS = T.RepeatWrapping; return t; }
+const skin = () => { const t = new T.CanvasTexture(pebble().lc); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(3.2, 4.4); return t; };
 async function buildBook(it) {
   if (it.g) return; const b = it.b, d = it.d, g = it.g = new T.Group(), th = .16, lip = .28; it.tex = [];
-  const cloth = new T.MeshStandardMaterial({ color: clothOf(b), roughness: .82, bumpMap: bump, bumpScale: .6 });
-  const face = new T.MeshStandardMaterial({ color: 0xffffff, roughness: b.cover ? .42 : .8, bumpMap: b.cover ? null : bump, bumpScale: .6 });
-  const spine = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .75, bumpMap: bump, bumpScale: .5 });
+  const lea = b.skin !== 'cloth', bump = lea ? (hide ||= skin()) : weft, rough = lea ? .56 : .84, cloth = new T.MeshStandardMaterial({ color: clothOf(b), roughness: rough, bumpMap: bump, bumpScale: lea ? 1.1 : .6 });
+  const face = new T.MeshStandardMaterial({ color: 0xffffff, roughness: b.cover ? .42 : rough, bumpMap: b.cover ? null : bump, bumpScale: lea ? 1.1 : .6 });
+  const spine = new T.MeshStandardMaterial({ color: 0xffffff, roughness: rough, bumpMap: bump, bumpScale: lea ? .9 : .5 });
   const box = (w, h, z, m) => { const x = new T.Mesh(new T.BoxGeometry(w, h, z), m); x.castShadow = x.receiveShadow = true; return x; };
   const hinge = it.hinge = new T.Group(); hinge.position.set(-d.w / 2, 0, d.t / 2 - th);
   const front = box(d.w, d.h, th, [cloth, cloth, cloth, cloth, face, new T.MeshStandardMaterial({ color: 0xded5c2, roughness: .9 })]); front.position.set(d.w / 2, 0, th / 2); hinge.add(front); g.add(hinge);
@@ -68,14 +69,14 @@ export const step = d => { const n = items.length; if (n > 1) choose((sel + d + 
 /* ---- Set-up and loop ---- */
 export function initShelf(canvas, pick, open) {
   onpick = pick; R = new T.WebGLRenderer({ canvas, antialias: !(lite() && devicePixelRatio >= 2), alpha: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1.02;
-  scene = new T.Scene(); cam = new T.PerspectiveCamera(24, 1, 1, 400); bump = weave(); bump.repeat.set(9, 12); paperTex = edgesTex(); paperTex.repeat.set(2, 1); scene.environment = studio(R, 0xffffff); scene.environmentIntensity = .34;
+  scene = new T.Scene(); cam = new T.PerspectiveCamera(24, 1, 1, 400); weft = weave(); weft.repeat.set(9, 12); paperTex = edgesTex(); paperTex.repeat.set(2, 1); scene.environment = studio(R, 0xffffff); scene.environmentIntensity = .34;
   key = new T.DirectionalLight(0xffffff, 2.5); key.castShadow = true; key.shadow.mapSize.set(lite() ? 1024 : 2048, lite() ? 1024 : 2048); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0006; key.shadow.normalBias = .05; const c = key.shadow.camera; c.left = -40; c.right = 40; c.top = 34; c.bottom = -14; c.near = 5; c.far = 130; scene.add(key, key.target); rim = new T.DirectionalLight(0xffffff, 1.500); rim.position.set(34, 22, -26); scene.add(rim);
   floor = new T.Mesh(new T.PlaneGeometry(300, 140), new T.ShadowMaterial({ opacity: .34 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const g = document.createElement('canvas'); g.width = g.height = 128; const q = g.getContext('2d'), rr = q.createRadialGradient(64, 64, 4, 64, 64, 64); rr.addColorStop(0, 'rgba(0,0,0,.62)'); rr.addColorStop(.45, 'rgba(0,0,0,.26)'); rr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = rr; q.fillRect(0, 0, 128, 128); blob = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(g), transparent: true, depthWrite: false, toneMapped: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = .03; scene.add(blob);
   holder = new T.Group(); scene.add(holder); addEventListener('resize', size); size(); setRoom(); gestures(canvas, open);
 }
 onFx(() => { if (!R) return; if (lite()) lookX = lookY = 0; shadowSize(key, lite() ? 1024 : 2048); for (const it of items) it.mats?.forEach(m => relief(m, !lite())); wake(); });
-export function setRoom() { if (!R) return; const day = S.set.room === 'noon'; key.intensity = day ? 2.7 : 2.8; scene.environmentIntensity = day ? .85 : .7; floor.material.opacity = day ? .18 : .32; blob.material.opacity = day ? .45 : 1; key.color.set(day ? 0xffffff : 0xfff4e6); wake(); }
+export function setRoom() { if (!R) return; const day = S.set.room === 'window'; key.intensity = day ? 2.7 : 2.8; scene.environmentIntensity = day ? .85 : .7; floor.material.opacity = day ? .18 : .32; blob.material.opacity = day ? .45 : 1; key.color.set(day ? 0xffffff : 0xfff4e6); wake(); }
 // The camera is placed so the chosen book lands exactly where the page leaves room for it.
 function size() {
   W = innerWidth; H = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, 4)); R.setSize(W, H, false); cam.aspect = W / H; tall = W < H * .95; const low = H < 560, bookPx = tall ? Math.min(H * .43, W * 1.02) : H * (low ? .66 : .62); U = 21 / bookPx; const cx = tall ? W * .4 : W * .625, base = tall ? H * .555 : H * (low ? .8 : .8), d = H * U / (2 * Math.tan(cam.fov * Math.PI / 360)); aimX = (W / 2 - cx) * U; const y0 = (base - H / 2) * U; cam.userData = { x: aimX, y: y0, d }; cam.updateProjectionMatrix(); key.position.set(14, 58, 60); layout(); near(); wake();

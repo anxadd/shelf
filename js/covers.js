@@ -1,8 +1,8 @@
 // Cover and spine artwork. A PDF with a real cover keeps it; anything else gets a cloth binding
 // stamped with a small machine drawn from the title.
 import { hash, rng, mix, luma } from './util.js';
-export const CLOTH = ['#d9531e', '#2453a6', '#2f7355', '#96263a', '#e6d8bb', '#2b2d33', '#e3a72b', '#127a7a', '#6d43a0', '#c96f4e'];
-export const clothOf = b => b.cloth || CLOTH[hash(b.title) % CLOTH.length];
+export const CLOTH = ['#d9531e', '#2453a6', '#2f7355', '#96263a', '#e6d8bb', '#2b2d33', '#e3a72b', '#127a7a', '#6d43a0', '#c96f4e', '#5c1a1b', '#14274a', '#46582c', '#86a593', '#5a3420', '#6d9db8', '#8a8d91'];
+export const clothOf = b => b.cloth || CLOTH[hash(b.title) % 10];
 const foil = c => luma(c) > .52 ? '#1e1a16' : '#eee2c6';
 const LATIN = /^[\u0000-\u024f\u2010-\u203a\s]*$/;
 const FACES = [{ f: '600 $px "Libre Caslon Condensed"', k: 1.08 }, { f: '600 $px Barlow', k: .86 }, { f: '600 $px "Barlow Condensed"', k: 1.04 }];

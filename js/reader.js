@@ -3,6 +3,7 @@ import { $, h, icon, clamp, uid, day, toast, save } from './util.js';
 import { S, saveSet, saveBook, saveLog } from './store.js';
 import { B, openDoc, closeDoc, pm, change, record, step as histStep, undo, redo, onMarks, keep, today, addImage, flushMarks, set } from './doc.js';
 import { pages, page, tint, DPR, night, LIM, compose } from './pages.js';
+import { stock, thin, LIGHTS, lightKey } from './room.js';
 import { survey } from './scan.js';
 import { draw, fit, bookText, destPage } from './pdf.js';
 import { stroke, touches, rub, bounds, moved as shift, tidyShape, INKS, MARKS, inkCol, onPicture, FONT, LINE, lines } from './ink.js';
@@ -151,7 +152,7 @@ async function glassAt(x, y, still) {
   const w = V.leafPx(n), need = Math.min(w * G.mag * DPR(), Math.sqrt(LIM * B.A), 8192), p = pages.get(n); if (G.n !== n) { G.n = n; G.W = 0; if (p?.base?.width) lay(p, p.base); } glassDraw(); if (G.W < need * .9 && !G.busy) { const me = G.busy = {}; try { const c = h('canvas', { width: Math.round(need), height: Math.round(need / B.A) }), pg = await B.pdf.getPage(n); await draw(pg, fit(pg, c.width, c.height), c, () => G.busy === me && glassOn); tint(c); if (G.n === n && glassOn) { lay(p || page(n), c); G.W = need; } c.width = c.height = 0; } catch {} if (G.busy === me) G.busy = null; if (glassOn && opened) G.n === n ? glassDraw() : glassAt(G.x, G.y, true); }
 }
 function lay(p, c) { const o = h('canvas', { width: c.width, height: c.height }), g = o.getContext('2d'); g.drawImage(c, 0, 0); compose(g, p, o.width, 0, 0, { tapes: true }); const b = pages.get(p.n % 2 ? p.n + 1 : p.n - 1); if (!Lens.setPage(o, b?.base)) toggleGlass(false); o.width = o.height = 0; }
-const glassDraw = () => { if (!G.q || !G.n) return; const w = V.leafPx(G.n), k = !isFlow() && V.glow?.(), white = S.set.paper === 'white'; Lens.drawGlass({ at: [G.q.x, G.q.y], w, h: w / B.A, D: glassSize(), dpr: DPR(), mag: G.mag, lamp: k ? k.c : [1, 1, 1], side: k ? k.side : 1, wear: white ? .15 : S.set.wear ?? .75, thru: white ? .08 : .2 + (k ? .12 : 0), dark: night() ? 1 : 0, age: k && !white ? S.set.age ?? .6 : 0 }); };
+const glassDraw = () => { if (!G.q || !G.n) return; const w = V.leafPx(G.n), k = !isFlow() && V.glow?.(), sk = stock(); Lens.drawGlass({ at: [G.q.x, G.q.y], w, h: w / B.A, D: glassSize(), dpr: DPR(), mag: G.mag, lamp: k ? k.c : [1, 1, 1], side: k ? k.side : 1, wear: Math.min(1, .2 + sk.tooth * .8 + sk.wear * .5), thru: .3 * thin(sk), dark: night() ? 1 : 0, age: k ? sk.age : 0 }); };
 const glassZoom = k => { G.mag = clamp(G.mag * k, 1.5, 7); glassAt(G.x, G.y, true); };
 
 /* ---- Hands ---- */
