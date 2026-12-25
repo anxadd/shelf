@@ -1,4 +1,5 @@
 // Everything lives in this browser: books, files, marks, text, study log.
+import { uid } from './util.js';
 let db = null; const mem = {}; export let durable = true;
 const STORES = ['books', 'files', 'marks', 'text', 'kv'];
 export async function openStore() {
@@ -27,7 +28,7 @@ export const S = {
   set: { room: 'night', paper: 'paper', age: .6, layout: 'auto', sound: true, vol: .6, sort: 'recent', shelf: '', focus: 25, plain: false, view: 'book' },
 };
 export async function loadState() {
-  S.books = await all('books'); S.log = await get('kv', 'log') || {}; Object.assign(S.set, await get('kv', 'set') || {});
+  await replay(); S.books = await all('books'); S.log = await get('kv', 'log') || {}; Object.assign(S.set, await get('kv', 'set') || {});
 }
 export const saveSet = () => put('kv', 'set', S.set);
 export const saveLog = () => put('kv', 'log', S.log);
@@ -36,11 +37,27 @@ export const saveBook = b => put('books', b.id, b);
 const span = async id => db ? await new Promise((ok, no) => { const o = db.transaction('marks').objectStore('marks'), out = [], r = o.openCursor(IDBKeyRange.bound(id + '/', id + '/\uffff')); r.onsuccess = () => { const c = r.result; if (!c) return ok(out); out.push([c.key, c.value]); c.continue(); }; r.onerror = () => no(r.error); }) : [...mem.marks].filter(([k]) => k.startsWith(id + '/'));
 export async function marksLite(id) { const m = await get('marks', id) || { v: 2, pages: {}, flags: [] }; for (const p of Object.values(m.pages)) p.s ||= []; return m; }
 export async function marksOf(id) { const m = await marksLite(id); m.imgs = m.imgs || {}; if (m.v === 2) for (const [k, v] of await span(id)) { const n = k.slice(id.length + 1); if (n === 'i') m.imgs = v; else (m.pages[n] ||= { t: [], n: [] }).s = v; } for (const p of Object.values(m.pages)) { p.s ||= []; p.t ||= []; p.n ||= []; } return m; }
-export async function putMarks(id, m, dirty = null) { if (m.ocr) { await dropScan(id); for (const n in m.ocr) await putScan(id, n, m.ocr[n]); delete m.ocr; }   // dirty: a Set of page numbers, 'i' for pictures; null writes everything
-  const whole = !dirty || m.v !== 2; if (whole) for (const [k] of await span(id)) await del('marks', k); m.v = 2; const main = { v: 2, flags: m.flags || [], pages: {} };
-  for (const [n, p] of Object.entries(m.pages)) if (p.t?.length || p.n?.length) main.pages[n] = { t: p.t, n: p.n }; await put('marks', id, main);
-  for (const n of whole ? [...Object.keys(m.pages), 'i'] : dirty) { const v = n === 'i' ? (Object.keys(m.imgs || {}).length ? m.imgs : null) : (m.pages[n]?.s?.length ? m.pages[n].s : null); if (v) await put('marks', id + '/' + n, v); else if (!whole) await del('marks', id + '/' + n); }
+// What saving a book's marks writes: its main record (tape, notes, flags) and the ink of each changed page
+function writes(id, m, dirty) {
+  const whole = !dirty || m.v !== 2; m.v = 2; const main = { v: 2, flags: m.flags || [], pages: {} }, w = [];
+  for (const [n, p] of Object.entries(m.pages)) if (p.t?.length || p.n?.length) main.pages[n] = { t: p.t, n: p.n };
+  for (const n of whole ? [...Object.keys(m.pages), 'i'] : dirty) w.push([id + '/' + n, n === 'i' ? (Object.keys(m.imgs || {}).length ? m.imgs : null) : (m.pages[n]?.s?.length ? m.pages[n].s : null)]); return { whole, main, w };
 }
+// One transaction, asked for before anything is awaited: it lands whole or not at all
+function commit(id, { whole, main, w }) {
+  if (!db) { if (whole) for (const k of [...mem.marks.keys()]) if (k.startsWith(id + '/')) mem.marks.delete(k); mem.marks.set(id, main); for (const [k, v] of w) v ? mem.marks.set(k, v) : mem.marks.delete(k); return Promise.resolve(); }
+  return new Promise((ok, no) => { const t = db.transaction('marks', 'readwrite'), o = t.objectStore('marks'); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); try { if (whole) o.delete(IDBKeyRange.bound(id + '/', id + '/\uffff')); o.put(main, id); for (const [k, v] of w) v ? o.put(v, k) : o.delete(k); } catch (e) { try { t.abort(); } catch {} no(e); } });
+}
+export async function putMarks(id, m, dirty = null) { if (m.ocr) { await dropScan(id); for (const n in m.ocr) await putScan(id, n, m.ocr[n]); delete m.ocr; }   // dirty: a Set of page numbers, 'i' for pictures; null writes everything
+  return commit(id, writes(id, m, dirty));
+}
+// A browser may drop a database write that starts while the page is closing, so the same write is also noted
+// synchronously in localStorage, and done on the next start if it never landed
+const JOURNAL = 'carrel-unsaved';
+export function journal(id, m, dirty) { try { const tok = uid(); localStorage.setItem(JOURNAL, JSON.stringify({ tok, id, ...writes(id, m, m.v === 2 ? dirty : null) })); return tok; } catch { return null; } }
+// Dropped once that write, or a later one covering the same pages, has landed
+export function unjournal(tok, id, saved) { try { const j = JSON.parse(localStorage.getItem(JOURNAL) || 'null'); if (j && ((tok && j.tok === tok) || (id && j.id === id && j.w.every(([k]) => saved?.has(k))))) localStorage.removeItem(JOURNAL); } catch {} }
+async function replay() { let j = null; try { j = JSON.parse(localStorage.getItem(JOURNAL) || 'null'); } catch {} if (!j?.id || !Array.isArray(j.w) || !j.main) return; try { if (await get('books', j.id)) await commit(j.id, j); unjournal(j.tok); } catch (e) { console.error(e); } }
 export async function dropMarks(id) { for (const [k] of await span(id)) await del('marks', k); await del('marks', id); await dropScan(id); }
 // Words read off scanned pages: one record per page, [word, x0, y0, x1, y1] in the PDF's own units
 export const putScan = (id, n, w) => put('text', `${id}/${n}`, w); export const scanOf = (id, n) => get('text', `${id}/${n}`);

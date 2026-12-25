@@ -83,3 +83,7 @@ input.warmth{background-image:linear-gradient(90deg,#dfe8ff,#ffd9a0 50%,#ff8a34)
 .side .seg{margin-top:16px}.side .all{margin-top:8px;font-size:14px;color:var(--dim);text-decoration:underline;text-underline-offset:3px;min-height:36px}
 .stocks i span{text-align:left}@media(max-width:640px){.stocks{gap:14px 9px}.stocks button,.lights button{font-size:13px}.stocks i{font-size:16px}}
 .stocks i span{white-space:pre;width:auto}.dots button{aspect-ratio:1;height:auto}@media(max-width:640px){.side .seg{grid-auto-flow:row!important;display:grid;grid-template-columns:1fr;border-radius:18px}.side .seg button{border-radius:14px}.side .all{line-height:1.3}}
+/* The page editor on a phone: every action in sight, in two rows, and the page pickers wrap instead of hiding */
+@media(max-width:600px){#bench .acts{display:grid;grid-template-columns:repeat(4,1fr);width:calc(100vw - 16px);overflow:visible;padding:2px 6px}#bench .acts button{height:52px;max-width:none}#bench .pickers{flex-wrap:wrap;row-gap:4px}#bench .pickers input{flex:1 1 100%;width:auto!important}#bench .pickers .count{margin-left:auto}}
+/* Narrow phones (360 px and the like): the same bar, packed a little closer so undo and redo still fit */
+@media(max-width:384px){#rack button{width:34px}#foot>button:not(#wheels){width:30px}#foot{padding:0 4px}#rack{margin:0 0 0 2px}}
