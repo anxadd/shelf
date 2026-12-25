@@ -11,6 +11,8 @@ const addBook = (p) => p.evaluate(async () => { if (!window.PDFLib) await new Pr
 const allow = (c, type, what) => {
   if (type === 'focus' && /search|find|rename|title|name|note|add|new|paste|go to a page|seek/i.test(c.label + ' ' + what) && !/^Library$/.test(c.label)) return 'opens a box to type in';
   if (type === 'scroll' && /#list/.test(what) && /^Details of/.test(c.label)) return 'the details panel opens beside the list and the list reflows';
+  if (type === 'scroll' && /#panel-b/.test(what) && /Edit pages|Replace|Back/.test(c.label)) return 'a different panel opens in its place, from its top';
+  if (type === 'scroll' && /#scroll/.test(what) && /^(Previous|Next) page$/.test(c.label)) return 'turning the page is what these do';
   return null;
 };
 
