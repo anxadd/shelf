@@ -9,7 +9,8 @@ const inReader = (p) => p.waitForFunction(() => document.body.dataset.mode === '
 // A small book to read, made inside the page (same as run.mjs)
 const addBook = (p) => p.evaluate(async () => { if (!window.PDFLib) await new Promise(ok => { const s = document.createElement('script'); s.src = 'vendor/pdf-lib.min.js'; s.onload = ok; document.head.append(s); }); const L = window.PDFLib, d = await L.PDFDocument.create(), f = await d.embedFont(L.StandardFonts.TimesRoman); for (let i = 0; i < 6; i++) { const pg = d.addPage([420, 594]); pg.drawText('Chapter ' + (i + 1), { x: 40, y: 520, size: 22, font: f }); for (let l = 0; l < 22; l++) pg.drawText('Kirchhoff says the currents meeting at a node add up to zero, line ' + (l + 1), { x: 40, y: 480 - l * 19, size: 11, font: f }); } const books = await import('/js/books.js'), file = new File([await d.save()], 'Circuit notes.pdf', { type: 'application/pdf' }), bk = await books.addPdf(file, file.name, { title: 'Circuit notes' }); (await import('/js/home.js')).refresh(bk.id); return bk.id; }).then(() => wait(1000));
 const allow = (c, type, what) => {
-  if (type === 'focus' && /search|find|rename|title|name|note|add|new/i.test(c.label + ' ' + what)) return 'opens a box to type in';
+  if (type === 'focus' && /search|find|rename|title|name|note|add|new|paste|go to a page|seek/i.test(c.label + ' ' + what) && !/^Library$/.test(c.label)) return 'opens a box to type in';
+  if (type === 'scroll' && /#list/.test(what) && /^Details of/.test(c.label)) return 'the details panel opens beside the list and the list reflows';
   return null;
 };
 
