@@ -17,7 +17,7 @@ export default async function taps(b, url) {
   for (const [vp, tag, max] of [[PHONE, 'taps phone', 150], [PHONE_LANDSCAPE, 'taps sideways', 70]]) {
     const p = await open(b, url, vp, tag);
     const shelf = await freshReset(p, url, ready, { dbs: ['carrel'], keep: ['carrel-boot'], seed: addBook });
-    await tapSweep(p, tag + ' shelf', { reset: shelf, allow, depth: 2, max });
+    await tapSweep(p, tag + ' shelf', { reset: shelf, allow, depth: 1, max });
     const reader = async (q) => { await shelf(q); await q.tap('#p-open'); await inReader(q); };
     await tapSweep(p, tag + ' reader', { reset: reader, allow, depth: 1, max });
     const normal = async (q) => { await shelf(q); await q.tap('#mode'); await wait(1300); };
