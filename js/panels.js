@@ -70,7 +70,7 @@ export function libraryPanel(q0 = '') {
   };
   q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(fill, 180); }); const re = () => { saveSet(); refresh(); fill(); }, sort = h('select', { 'aria-label': 'Order', id: 'lib-sort', onchange: e => { S.set.sort = e.target.value; re(); } }, [['recent', 'Recent first'], ['title', 'By title'], ['author', 'By author'], ['exam', 'By exam date']].map(([v, n]) => h('option', { value: v, selected: v === S.set.sort }, n)));
   const tabs = h('div', { className: 'tabs' }, [['', 'All'], ...shelves().map(x => [x, x])].map(([v, n]) => h('button', { 'aria-pressed': String(v === S.set.shelf), onclick: e => { S.set.shelf = v; [...tabs.children].forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget))); re(); } }, n)));
-  wide = 760; panel('Library', h('div', { className: 'find' }, q, sort), shelves().length ? tabs : null, out); fill(); if (innerWidth > 640) q.focus();
+  wide = 760; panel('Library', h('div', { className: 'find' }, q, sort), shelves().length ? tabs : null, out); fill(); if (!matchMedia('(pointer:coarse)').matches) q.focus(); // on a touch screen, opening the library must not bring up the keyboard
 }
 const snip = (p, a, n) => h('small', {}, (a > 34 ? '…' : '') + p.slice(Math.max(0, a - 34), a), h('mark', {}, p.slice(a, a + n)), p.slice(a + n, a + n + 60) + '…');
 // The card in the back of the book: what it is, where it lives, and a stamp for every day it was read
